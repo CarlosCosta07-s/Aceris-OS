@@ -1,0 +1,2 @@
+# Intel-specific thermal management; do not force on unknown hardware.
+thermald
