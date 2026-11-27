@@ -4,7 +4,7 @@
 
 O **Aceris OS** é um projeto comunitário independente em desenvolvimento. Seu objetivo é oferecer uma experiência Linux acessível, eficiente e bem integrada para uso diário, criação de software e jogos.
 
-![Aceris OS — Liberdade para criar, jogar e evoluir](https://raw.githubusercontent.com/CarlosCosta07-s/Aceris-OS/main/assets/branding/aceris-os-banner.svg?v=3)
+![Aceris OS — Liberdade para criar, jogar e evoluir](assets/branding/aceris-os-banner.svg)
 
 A primeira edição terá como alvo computadores **x86-64**. O Acer Aspire 3 com 8 GB de RAM será uma das máquinas de referência, mas a compatibilidade ainda precisa ser validada na prática.
 
