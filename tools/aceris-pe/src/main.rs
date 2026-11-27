@@ -2,7 +2,7 @@ use std::{
     env,
     ffi::OsString,
     fs::File,
-    io::{Read, Seek, SeekFrom},
+    io::{Cursor, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     process::{Command, ExitCode},
 };
@@ -122,63 +122,324 @@ fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, String> {
     Ok(u32::from_le_bytes([quad[0], quad[1], quad[2], quad[3]]))
 }
 
-fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
-    if bytes.get(0..2) != Some(b"MZ") {
+#[derive(Debug, Clone, Copy)]
+struct PeSection {
+    virtual_size: u32,
+    virtual_address: u32,
+    raw_size: u32,
+    raw_pointer: u32,
+    characteristics: u32,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PeDirectory {
+    address: u32,
+    size: u32,
+}
+
+fn align_up(value: u64, alignment: u64) -> Result<u64, String> {
+    if alignment == 0 || !alignment.is_power_of_two() {
+        return Err("invalid PE alignment".to_owned());
+    }
+    let mask = alignment - 1;
+    value
+        .checked_add(mask)
+        .map(|aligned| aligned & !mask)
+        .ok_or_else(|| "PE alignment overflow".to_owned())
+}
+
+fn range_end(start: u64, size: u64, label: &str) -> Result<u64, String> {
+    start
+        .checked_add(size)
+        .ok_or_else(|| format!("{label} range overflow"))
+}
+
+fn validate_directory(
+    index: usize,
+    directory: PeDirectory,
+    file_len: u64,
+    size_of_headers: u64,
+    sections: &[PeSection],
+) -> Result<(), String> {
+    let address = u64::from(directory.address);
+    let size = u64::from(directory.size);
+
+    if index == 4 {
+        // IMAGE_DIRECTORY_ENTRY_SECURITY is a file offset, not an RVA.
+        if size == 0 {
+            return if address == 0 {
+                Ok(())
+            } else {
+                Err("certificate directory has an address but no size".to_owned())
+            };
+        }
+        let end = range_end(address, size, "certificate directory")?;
+        if address < size_of_headers || end > file_len {
+            return Err("certificate directory is outside the file or overlaps headers".to_owned());
+        }
+        return Ok(());
+    }
+
+    if size == 0 {
+        if address == 0 {
+            return Ok(());
+        }
+        if index == 8 {
+            // IMAGE_DIRECTORY_ENTRY_GLOBALPTR is a single RVA and has no size.
+            let mapped = sections.iter().any(|section| {
+                let start = u64::from(section.virtual_address);
+                let raw_end = start + u64::from(section.raw_size);
+                address >= start && address.checked_add(4).is_some_and(|end| end <= raw_end)
+            });
+            return if mapped {
+                Ok(())
+            } else {
+                Err("global pointer directory is not backed by section data".to_owned())
+            };
+        }
+        return Err(format!("data directory {index} has an address but no size"));
+    }
+
+    let end = range_end(address, size, "data directory")?;
+    if address < size_of_headers && end <= size_of_headers && end <= file_len {
+        return Ok(());
+    }
+
+    let mapped = sections.iter().any(|section| {
+        let start = u64::from(section.virtual_address);
+        let raw_end = start + u64::from(section.raw_size);
+        address >= start && end <= raw_end
+    });
+    if !mapped {
+        return Err(format!(
+            "data directory {index} is not contained in file-backed headers or one section"
+        ));
+    }
+    Ok(())
+}
+
+fn parse_pe_reader<R: Read + Seek>(
+    reader: &mut R,
+    file_len: u64,
+) -> Result<PeInfo, String> {
+    let dos_header = read_file_range(reader, file_len, 0, 64)?;
+    if dos_header.get(0..2) != Some(b"MZ") {
         return Err("not a Windows PE file: missing DOS MZ signature".to_owned());
     }
 
-    let pe_offset = usize::try_from(read_u32(bytes, 0x3c)?)
-        .map_err(|_| "invalid PE header offset".to_owned())?;
-    let signature_end = pe_offset
-        .checked_add(4)
-        .ok_or_else(|| "PE offset overflow".to_owned())?;
-    let signature = bytes
-        .get(pe_offset..signature_end)
-        .ok_or_else(|| "truncated file before PE signature".to_owned())?;
-
-    if signature != b"PE\0\0" {
+    let pe_offset = u64::from(read_u32(&dos_header, 0x3c)?);
+    if pe_offset < 64 {
+        return Err("PE header overlaps the DOS header".to_owned());
+    }
+    let signature = read_file_range(reader, file_len, pe_offset, 4)?;
+    if signature.as_slice() != b"PE\0\0" {
         return Err("invalid PE signature".to_owned());
     }
 
-    let coff = signature_end;
-    let machine = Machine::from_raw(read_u16(bytes, coff)?);
-    let sections = read_u16(bytes, coff + 2)?;
-    let optional_size = usize::from(read_u16(bytes, coff + 16)?);
-    let characteristics = read_u16(bytes, coff + 18)?;
-    let optional = coff
-        .checked_add(20)
-        .ok_or_else(|| "optional header offset overflow".to_owned())?;
-    let optional_end = optional
-        .checked_add(optional_size)
-        .ok_or_else(|| "optional header size overflow".to_owned())?;
+    let coff_offset = range_end(pe_offset, 4, "COFF header")?;
+    let coff = read_file_range(reader, file_len, coff_offset, 20)?;
+    let machine = Machine::from_raw(read_u16(&coff, 0)?);
+    let section_count = read_u16(&coff, 2)?;
+    let optional_size = usize::from(read_u16(&coff, 16)?);
+    let characteristics = read_u16(&coff, 18)?;
 
-    if optional_size < 70 || optional_end > bytes.len() {
-        return Err("truncated or incomplete PE optional header".to_owned());
+    if section_count == 0 || section_count > 96 {
+        return Err(format!("invalid PE section count: {section_count}"));
     }
 
-    let format = match read_u16(bytes, optional)? {
-        0x010b => PeFormat::Pe32,
-        0x020b => PeFormat::Pe32Plus,
-        magic => {
+    let optional_offset = range_end(coff_offset, 20, "optional header")?;
+    let optional = read_file_range(reader, file_len, optional_offset, optional_size)?;
+    let magic = read_u16(&optional, 0)?;
+    let (format, minimum_size, directory_count_offset, directory_table_offset) = match magic {
+        0x010b => (PeFormat::Pe32, 96_usize, 92_usize, 96_usize),
+        0x020b => (PeFormat::Pe32Plus, 112_usize, 108_usize, 112_usize),
+        other => {
             return Err(format!(
-                "unsupported PE optional-header magic: 0x{magic:04x}"
+                "unsupported PE optional-header magic: 0x{other:04x}"
             ));
         }
     };
+    if optional_size < minimum_size {
+        return Err(format!(
+            "truncated or incomplete {} optional header",
+            format.label()
+        ));
+    }
+    if !machine_format_matches(machine, format) {
+        return Err(format!(
+            "PE machine {} is inconsistent with optional-header format {}",
+            machine.label(),
+            format.label()
+        ));
+    }
 
-    let subsystem = Subsystem::from_raw(read_u16(bytes, optional + 68)?);
+    let number_of_directories = usize::try_from(read_u32(&optional, directory_count_offset)?)
+        .map_err(|_| "invalid PE data-directory count".to_owned())?;
+    if number_of_directories > 16 {
+        return Err(format!(
+            "unsupported PE data-directory count: {number_of_directories}"
+        ));
+    }
+    let directory_bytes = number_of_directories
+        .checked_mul(8)
+        .ok_or_else(|| "PE data-directory table size overflow".to_owned())?;
+    let directory_table_end = directory_table_offset
+        .checked_add(directory_bytes)
+        .ok_or_else(|| "PE data-directory table offset overflow".to_owned())?;
+    if directory_table_end > optional_size {
+        return Err("PE data-directory table exceeds the optional header".to_owned());
+    }
+
+    let section_alignment = u64::from(read_u32(&optional, 32)?);
+    let file_alignment = u64::from(read_u32(&optional, 36)?);
+    if section_alignment == 0
+        || file_alignment == 0
+        || !section_alignment.is_power_of_two()
+        || !file_alignment.is_power_of_two()
+        || section_alignment < file_alignment
+    {
+        return Err("invalid PE section/file alignment values".to_owned());
+    }
+    if section_alignment < 0x1000 {
+        if file_alignment != section_alignment {
+            return Err(
+                "low-alignment PE images must use the same file and section alignment"
+                    .to_owned(),
+            );
+        }
+    } else if !(0x200..=0x1_0000).contains(&file_alignment) {
+        return Err("PE file alignment is outside the supported range".to_owned());
+    }
+
+    let entry_point = u64::from(read_u32(&optional, 16)?);
+    let size_of_image = u64::from(read_u32(&optional, 56)?);
+    let size_of_headers = u64::from(read_u32(&optional, 60)?);
+    let subsystem = Subsystem::from_raw(read_u16(&optional, 68)?);
+    if size_of_image == 0
+        || size_of_headers == 0
+        || size_of_image % section_alignment != 0
+        || size_of_headers % file_alignment != 0
+        || size_of_headers > size_of_image
+        || size_of_headers > file_len
+    {
+        return Err("invalid PE SizeOfImage or SizeOfHeaders".to_owned());
+    }
+
+    let optional_end = range_end(optional_offset, optional_size as u64, "optional header")?;
+    let section_table_size = usize::from(section_count)
+        .checked_mul(40)
+        .ok_or_else(|| "PE section table size overflow".to_owned())?;
+    let section_table = read_file_range(reader, file_len, optional_end, section_table_size)?;
+    let section_table_end = range_end(optional_end, section_table_size as u64, "section table")?;
+    if section_table_end > size_of_headers {
+        return Err("PE section table extends beyond SizeOfHeaders".to_owned());
+    }
+
+    let mut sections = Vec::with_capacity(usize::from(section_count));
+    let mut raw_ranges: Vec<(u64, u64)> = Vec::new();
+    let mut virtual_ranges: Vec<(u64, u64)> = Vec::new();
+
+    for index in 0..usize::from(section_count) {
+        let base = index * 40;
+        let virtual_size = read_u32(&section_table, base + 8)?;
+        let virtual_address = read_u32(&section_table, base + 12)?;
+        let raw_size = read_u32(&section_table, base + 16)?;
+        let raw_pointer = read_u32(&section_table, base + 20)?;
+        let section_characteristics = read_u32(&section_table, base + 36)?;
+
+        let va = u64::from(virtual_address);
+        let raw_len = u64::from(raw_size);
+        let raw_start = u64::from(raw_pointer);
+        let virtual_len = u64::from(virtual_size.max(raw_size));
+
+        if va % section_alignment != 0 {
+            return Err(format!("section {index} has an unaligned virtual address"));
+        }
+        if virtual_len > 0 {
+            let mapped_len = align_up(virtual_len, section_alignment)?;
+            let virtual_end = range_end(va, mapped_len, "section virtual")?;
+            if va < size_of_headers || virtual_end > size_of_image {
+                return Err(format!("section {index} exceeds the image or overlaps headers"));
+            }
+            if virtual_ranges
+                .iter()
+                .any(|(start, end)| va < *end && *start < virtual_end)
+            {
+                return Err(format!("section {index} overlaps another virtual section"));
+            }
+            virtual_ranges.push((va, virtual_end));
+        }
+
+        if raw_len > 0 {
+            let raw_end = range_end(raw_start, raw_len, "section raw-data")?;
+            if raw_start % file_alignment != 0
+                || raw_len % file_alignment != 0
+                || raw_start < size_of_headers
+                || raw_end > file_len
+            {
+                return Err(format!("section {index} has an invalid raw-data range"));
+            }
+            if raw_ranges
+                .iter()
+                .any(|(start, end)| raw_start < *end && *start < raw_end)
+            {
+                return Err(format!("section {index} overlaps another raw-data range"));
+            }
+            raw_ranges.push((raw_start, raw_end));
+        }
+
+        sections.push(PeSection {
+            virtual_size,
+            virtual_address,
+            raw_size,
+            raw_pointer,
+            characteristics: section_characteristics,
+        });
+    }
+
+    if entry_point != 0 {
+        if entry_point >= size_of_image
+            || !sections.iter().any(|section| {
+                let start = u64::from(section.virtual_address);
+                let span = u64::from(section.virtual_size.max(section.raw_size));
+                let end = start + span;
+                entry_point >= start
+                    && entry_point < end
+                    && section.characteristics & 0x2000_0000 != 0
+            })
+        {
+            return Err("PE entry point is not inside an executable section".to_owned());
+        }
+    }
+
+    let mut directories = Vec::with_capacity(number_of_directories);
+    for index in 0..number_of_directories {
+        let base = directory_table_offset + index * 8;
+        directories.push(PeDirectory {
+            address: read_u32(&optional, base)?,
+            size: read_u32(&optional, base + 4)?,
+        });
+    }
+    for (index, directory) in directories.iter().copied().enumerate() {
+        validate_directory(index, directory, file_len, size_of_headers, &sections)?;
+    }
 
     Ok(PeInfo {
         machine,
         format,
         subsystem,
-        sections,
+        sections: section_count,
         is_dll: characteristics & 0x2000 != 0,
     })
 }
 
-fn read_file_range(
-    file: &mut File,
+fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
+    let mut cursor = Cursor::new(bytes);
+    parse_pe_reader(&mut cursor, bytes.len() as u64)
+}
+
+fn read_file_range<R: Read + Seek>(
+    reader: &mut R,
     file_len: u64,
     offset: u64,
     length: usize,
@@ -193,11 +454,13 @@ fn read_file_range(
         return Err(format!("truncated PE file at offset 0x{offset:x}"));
     }
 
-    file.seek(SeekFrom::Start(offset))
+    reader
+        .seek(SeekFrom::Start(offset))
         .map_err(|error| format!("cannot seek to PE header at 0x{offset:x}: {error}"))?;
 
     let mut bytes = vec![0_u8; length];
-    file.read_exact(&mut bytes)
+    reader
+        .read_exact(&mut bytes)
         .map_err(|error| format!("cannot read PE header at 0x{offset:x}: {error}"))?;
 
     Ok(bytes)
@@ -210,65 +473,7 @@ fn inspect_path(path: &Path) -> Result<PeInfo, String> {
         .metadata()
         .map_err(|error| format!("cannot inspect {}: {error}", path.display()))?
         .len();
-
-    // Only read the PE headers. Executable payloads can be hundreds of megabytes,
-    // and inspection must not allocate memory proportional to the whole file size.
-    let dos_header = read_file_range(&mut file, file_len, 0, 64)?;
-    if dos_header.get(0..2) != Some(b"MZ") {
-        return Err("not a Windows PE file: missing DOS MZ signature".to_owned());
-    }
-
-    let pe_offset = u64::from(u32::from_le_bytes(
-        dos_header[0x3c..0x40]
-            .try_into()
-            .expect("fixed-size DOS header field"),
-    ));
-    let signature = read_file_range(&mut file, file_len, pe_offset, 4)?;
-    if signature.as_slice() != b"PE\0\0" {
-        return Err("invalid PE signature".to_owned());
-    }
-
-    let coff_offset = pe_offset
-        .checked_add(4)
-        .ok_or_else(|| "PE COFF header offset overflow".to_owned())?;
-    let coff = read_file_range(&mut file, file_len, coff_offset, 20)?;
-
-    let machine = Machine::from_raw(u16::from_le_bytes([coff[0], coff[1]]));
-    let sections = u16::from_le_bytes([coff[2], coff[3]]);
-    let optional_size = u16::from_le_bytes([coff[16], coff[17]]);
-    let characteristics = u16::from_le_bytes([coff[18], coff[19]]);
-
-    let optional_offset = coff_offset
-        .checked_add(20)
-        .ok_or_else(|| "PE optional-header offset overflow".to_owned())?;
-    if optional_size < 70 {
-        return Err("truncated or incomplete PE optional header".to_owned());
-    }
-    let optional = read_file_range(
-        &mut file,
-        file_len,
-        optional_offset,
-        usize::from(optional_size),
-    )?;
-
-    let format = match u16::from_le_bytes([optional[0], optional[1]]) {
-        0x010b => PeFormat::Pe32,
-        0x020b => PeFormat::Pe32Plus,
-        magic => {
-            return Err(format!(
-                "unsupported PE optional-header magic: 0x{magic:04x}"
-            ));
-        }
-    };
-    let subsystem = Subsystem::from_raw(u16::from_le_bytes([optional[68], optional[69]]));
-
-    Ok(PeInfo {
-        machine,
-        format,
-        subsystem,
-        sections,
-        is_dll: characteristics & 0x2000 != 0,
-    })
+    parse_pe_reader(&mut file, file_len)
 }
 
 fn print_info(path: &Path, info: &PeInfo) {
@@ -441,7 +646,11 @@ mod tests {
     use std::io::Write;
 
     fn make_pe(machine: u16, format: u16, subsystem: u16, characteristics: u16) -> Vec<u8> {
-        let mut data = vec![0_u8; 512];
+        let optional_size: usize = match format {
+            0x010b => 0x00e0,
+            _ => 0x00f0,
+        };
+        let mut data = vec![0_u8; 0x400];
         data[0..2].copy_from_slice(b"MZ");
         data[0x3c..0x40].copy_from_slice(&0x80_u32.to_le_bytes());
 
@@ -450,13 +659,32 @@ mod tests {
 
         let coff = pe + 4;
         data[coff..coff + 2].copy_from_slice(&machine.to_le_bytes());
-        data[coff + 2..coff + 4].copy_from_slice(&3_u16.to_le_bytes());
-        data[coff + 16..coff + 18].copy_from_slice(&0x00f0_u16.to_le_bytes());
+        data[coff + 2..coff + 4].copy_from_slice(&1_u16.to_le_bytes());
+        data[coff + 16..coff + 18]
+            .copy_from_slice(&(optional_size as u16).to_le_bytes());
         data[coff + 18..coff + 20].copy_from_slice(&characteristics.to_le_bytes());
 
         let optional = coff + 20;
         data[optional..optional + 2].copy_from_slice(&format.to_le_bytes());
+        data[optional + 16..optional + 20].copy_from_slice(&0x1000_u32.to_le_bytes());
+        data[optional + 32..optional + 36].copy_from_slice(&0x1000_u32.to_le_bytes());
+        data[optional + 36..optional + 40].copy_from_slice(&0x0200_u32.to_le_bytes());
+        data[optional + 56..optional + 60].copy_from_slice(&0x2000_u32.to_le_bytes());
+        data[optional + 60..optional + 64].copy_from_slice(&0x0200_u32.to_le_bytes());
         data[optional + 68..optional + 70].copy_from_slice(&subsystem.to_le_bytes());
+
+        let directory_count_offset = if format == 0x010b { 92 } else { 108 };
+        data[optional + directory_count_offset..optional + directory_count_offset + 4]
+            .copy_from_slice(&16_u32.to_le_bytes());
+
+        let section = optional + optional_size;
+        data[section..section + 5].copy_from_slice(b".text");
+        data[section + 8..section + 12].copy_from_slice(&0x0100_u32.to_le_bytes());
+        data[section + 12..section + 16].copy_from_slice(&0x1000_u32.to_le_bytes());
+        data[section + 16..section + 20].copy_from_slice(&0x0200_u32.to_le_bytes());
+        data[section + 20..section + 24].copy_from_slice(&0x0200_u32.to_le_bytes());
+        data[section + 36..section + 40].copy_from_slice(&0x6000_0020_u32.to_le_bytes());
+
         data
     }
 
@@ -466,7 +694,7 @@ mod tests {
         assert_eq!(info.machine, Machine::X86_64);
         assert_eq!(info.format, PeFormat::Pe32Plus);
         assert_eq!(info.subsystem, Subsystem::WindowsGui);
-        assert_eq!(info.sections, 3);
+        assert_eq!(info.sections, 1);
         assert!(!info.is_dll);
     }
 
@@ -570,6 +798,37 @@ mod tests {
         std::fs::remove_file(&path).expect("remove temporary PE");
 
         assert!(result.unwrap_err().contains("truncated PE file"));
+    }
+
+    #[test]
+    fn rejects_section_raw_data_outside_the_file() {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let section = 0x80 + 4 + 20 + 0x00f0;
+        data[section + 16..section + 20].copy_from_slice(&0xffff_ffff_u32.to_le_bytes());
+        assert!(parse_pe(&data).unwrap_err().contains("raw-data range"));
+    }
+
+    #[test]
+    fn rejects_data_directories_outside_file_backed_sections() {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let optional = 0x80 + 4 + 20;
+        data[optional + 112..optional + 116].copy_from_slice(&0x5000_u32.to_le_bytes());
+        data[optional + 116..optional + 120].copy_from_slice(&0x20_u32.to_le_bytes());
+        assert!(parse_pe(&data).unwrap_err().contains("data directory 0"));
+    }
+
+    #[test]
+    fn rejects_virtual_section_overlap() {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let pe = 0x80;
+        let coff = pe + 4;
+        let optional_size = 0x00f0;
+        let section_table = coff + 20 + optional_size;
+        let second = section_table + 40;
+        data[coff + 2..coff + 4].copy_from_slice(&2_u16.to_le_bytes());
+        data[second..second + 40].copy_from_slice(&data[section_table..section_table + 40].to_vec());
+        data[second + 20..second + 24].copy_from_slice(&0x0400_u32.to_le_bytes());
+        assert!(parse_pe(&data).unwrap_err().contains("overlaps another virtual section"));
     }
 
 }
