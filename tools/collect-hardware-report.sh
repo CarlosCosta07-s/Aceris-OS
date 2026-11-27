@@ -94,6 +94,35 @@ for device in /sys/bus/usb/devices/*; do
   [[ -n "$modalias" ]] && printf '  modalias=%s\n' "$modalias"
 done
 
+section "LOADED KERNEL MODULES"
+if command -v lsmod >/dev/null 2>&1; then
+  lsmod | head -n 80
+else
+  echo "lsmod not installed"
+fi
+
+section "NETWORK DEVICE STATE"
+if command -v nmcli >/dev/null 2>&1; then
+  nmcli --terse --fields DEVICE,TYPE,STATE device status 2>&1 || true
+elif command -v ip >/dev/null 2>&1; then
+  ip -brief link || true
+fi
+
+section "GRAPHICS AND AUDIO SUMMARY"
+if command -v lspci >/dev/null 2>&1; then
+  lspci -nn | grep -Ei "vga|3d|display|audio|network|ethernet|wireless" || true
+fi
+if command -v aplay >/dev/null 2>&1; then
+  aplay -l 2>&1 || true
+fi
+
+section "BLUETOOTH CONTROLLERS"
+if command -v bluetoothctl >/dev/null 2>&1; then
+  bluetoothctl list 2>&1 || true
+else
+  echo "bluetoothctl not installed"
+fi
+
 section "STORAGE"
 if command -v lsblk >/dev/null 2>&1; then
   lsblk -e 7 -o NAME,TYPE,SIZE,ROTA,TRAN,MODEL
