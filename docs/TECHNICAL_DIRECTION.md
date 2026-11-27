@@ -74,16 +74,27 @@ A criptografia TPM/FDE da versão 26.04 possui limitações de kernel/módulos d
 - `casper` para inicialização da sessão Live.
 - `linux-generic` para o kernel genérico Ubuntu.
 - `linux-firmware` e `firmware-sof-signed` para uma cobertura ampla inicial de Wi-Fi, Bluetooth, gráficos e áudio.
+- `intel-microcode` e `amd64-microcode` para microcode de processador aplicável.
+- `network-manager`, `bluez` e `power-profiles-daemon` para conectividade, Bluetooth e perfis de energia.
 - `ubuntu-drivers-common` para descoberta/instalação assistida de drivers suportados.
 - `mesa-vulkan-drivers` e `vulkan-tools` para aceleração e diagnóstico Vulkan.
 - `pciutils`, `usbutils`, `lshw`, `dmidecode`, `rfkill`, `mokutil`, `fwupd`, `nvme-cli` e `smartmontools` para diagnóstico.
+- O binário Rust `aceris-exe`, compilado durante a construção da ISO, para inspeção segura de PE e integração com o perfil Wine opcional.
 - Ferramentas de acessibilidade, idioma e configuração regional.
 - `xfce4-terminal` para abrir o relatório de hardware a partir do menu de aplicativos.
 - Navegador e utilitários essenciais selecionados após avaliação de tamanho, segurança e manutenção.
 
 Ferramentas de desenvolvimento, Android SDK, Steam, Proton, Lutris e Blender não devem ser instalados todos por padrão. Devem ser oferecidos como perfis ou instalações opcionais para evitar consumir espaço e memória desnecessariamente.
 
-## 6. Identidade e integração do ícone
+## 6. Compatibilidade Windows e formato PE
+
+O Aceris OS inclui o projeto Rust [Aceris PE Runtime](../tools/aceris-pe/). O comando `aceris-exe inspect` analisa formato PE32/PE32+, máquina, subsistema e marca DLL sem executar o binário. `aceris-exe run` verifica se é um aplicativo de usuário compatível e chama Wine com o caminho original do PE.
+
+Wine é uma camada de compatibilidade que implementa APIs Windows sobre POSIX; não converte o arquivo, mas também não equivale à execução nativa Linux. O perfil opcional `windows-compat` instala Wine e `wine-binfmt`; `windows-compat-32bit` habilita i386 e o loader de 32 bits. O runtime Aceris não tenta carregar drivers Windows `.sys` no kernel Linux e rejeita imagens PE de subsistema Native/EFI.
+
+A implementação de uma ABI Win32 própria é um objetivo de longo prazo separado. Consulte [WINDOWS_EXECUTION.md](WINDOWS_EXECUTION.md) para os limites e as fases.
+
+## 7. Identidade e integração do ícone
 
 O ícone do sistema usa um monograma A com um controle integrado ao recorte central e uma faixa verde inspirada na folha do emblema do emulador Aceris. O vermelho, o violeta e o fundo roxo mantêm a identidade compartilhada.
 
@@ -91,7 +102,7 @@ A fonte canônica é [tools/branding/src/main.rs](../tools/branding/src/main.rs)
 
 A integração desktop futura deverá instalar o ícone no tema hicolor em scalable/apps com o nome aceris-os. Os arquivos .desktop deverão referenciar Icon=aceris-os. Testes automatizados verificam a geração e a consistência do asset.
 
-## 7. Construção da ISO
+## 8. Construção da ISO
 
 **Ferramenta escolhida para o primeiro protótipo: `live-build` no modo Ubuntu.** O manifesto está em `build/live/config/package-lists/aceris-base.list.chroot`; o fluxo é documentado em [LIVE_IMAGE.md](LIVE_IMAGE.md).
 
@@ -105,7 +116,7 @@ Critérios obrigatórios:
 
 A Canonical documenta a construção de imagens Ubuntu por meio de `ubuntu-cdimage`, `livecd-rootfs` e `live-build`. Aceris OS usa localmente o modo Ubuntu de `live-build` para a prova de conceito; isso não significa que o projeto tenha acesso ou esteja integrado ao pipeline oficial Ubuntu. O primeiro build é auditável, mas ainda não bit a bit reproduzível: o manifesto usa os repositórios atuais `resolute`, sem snapshot de versões fixado.
 
-## 8. Critérios para aprovar a primeira imagem
+## 9. Critérios para aprovar a primeira imagem
 
 - Inicialização Live em UEFI.
 - Inicialização Live sem alterar o disco; a primeira imagem ainda não contém instalador.
@@ -116,7 +127,7 @@ A Canonical documenta a construção de imagens Ubuntu por meio de `ubuntu-cdima
 - Build documentado e repetível.
 - Matriz de compatibilidade preenchida para cada variante testada.
 
-## 9. Referências oficiais
+## 10. Referências oficiais
 
 - [Ubuntu — lista de versões e ciclo de suporte](https://ubuntu.com/project/docs/release-team/list-of-releases/)
 - [Ubuntu 26.04 LTS — notas oficiais](https://documentation.ubuntu.com/release-notes/26.04/)
