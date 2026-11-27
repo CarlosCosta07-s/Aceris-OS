@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Aceris OS Driver Diagnostics
+Name[pt_BR]=Diagnóstico de drivers do Aceris OS
+Comment=Inspect hardware drivers, firmware warnings and NVIDIA recommendations
+Comment[pt_BR]=Inspeciona drivers, avisos de firmware e recomendações NVIDIA
+Exec=xfce4-terminal --hold --execute aceris-drivers status
+Icon=aceris-os
+Terminal=false
+Categories=System;Settings;
+StartupNotify=false
