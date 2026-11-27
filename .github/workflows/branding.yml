@@ -1,0 +1,35 @@
+name: Branding assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/branding/**"
+      - "assets/branding/**"
+      - ".github/workflows/branding.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify generated system icon
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path tools/branding/Cargo.toml -- --check
+
+      - name: Run generator tests
+        run: cargo test --manifest-path tools/branding/Cargo.toml --locked
+
+      - name: Verify generated SVG is up to date
+        run: cargo run --manifest-path tools/branding/Cargo.toml --locked -- --check
