@@ -1,7 +1,8 @@
 use std::{
     env,
     ffi::OsString,
-    fs,
+    fs::File,
+    io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     process::{Command, ExitCode},
 };
@@ -176,10 +177,98 @@ fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
     })
 }
 
+fn read_file_range(
+    file: &mut File,
+    file_len: u64,
+    offset: u64,
+    length: usize,
+) -> Result<Vec<u8>, String> {
+    let length_u64 =
+        u64::try_from(length).map_err(|_| "PE header length is out of range".to_owned())?;
+    let end = offset
+        .checked_add(length_u64)
+        .ok_or_else(|| "PE header range overflow".to_owned())?;
+
+    if end > file_len {
+        return Err(format!("truncated PE file at offset 0x{offset:x}"));
+    }
+
+    file.seek(SeekFrom::Start(offset))
+        .map_err(|error| format!("cannot seek to PE header at 0x{offset:x}: {error}"))?;
+
+    let mut bytes = vec![0_u8; length];
+    file.read_exact(&mut bytes)
+        .map_err(|error| format!("cannot read PE header at 0x{offset:x}: {error}"))?;
+
+    Ok(bytes)
+}
+
 fn inspect_path(path: &Path) -> Result<PeInfo, String> {
-    let bytes =
-        fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-    parse_pe(&bytes)
+    let mut file =
+        File::open(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let file_len = file
+        .metadata()
+        .map_err(|error| format!("cannot inspect {}: {error}", path.display()))?
+        .len();
+
+    // Only read the PE headers. Executable payloads can be hundreds of megabytes,
+    // and inspection must not allocate memory proportional to the whole file size.
+    let dos_header = read_file_range(&mut file, file_len, 0, 64)?;
+    if dos_header.get(0..2) != Some(b"MZ") {
+        return Err("not a Windows PE file: missing DOS MZ signature".to_owned());
+    }
+
+    let pe_offset = u64::from(u32::from_le_bytes(
+        dos_header[0x3c..0x40]
+            .try_into()
+            .expect("fixed-size DOS header field"),
+    ));
+    let signature = read_file_range(&mut file, file_len, pe_offset, 4)?;
+    if signature.as_slice() != b"PE\0\0" {
+        return Err("invalid PE signature".to_owned());
+    }
+
+    let coff_offset = pe_offset
+        .checked_add(4)
+        .ok_or_else(|| "PE COFF header offset overflow".to_owned())?;
+    let coff = read_file_range(&mut file, file_len, coff_offset, 20)?;
+
+    let machine = Machine::from_raw(u16::from_le_bytes([coff[0], coff[1]]));
+    let sections = u16::from_le_bytes([coff[2], coff[3]]);
+    let optional_size = u16::from_le_bytes([coff[16], coff[17]]);
+    let characteristics = u16::from_le_bytes([coff[18], coff[19]]);
+
+    let optional_offset = coff_offset
+        .checked_add(20)
+        .ok_or_else(|| "PE optional-header offset overflow".to_owned())?;
+    if optional_size < 70 {
+        return Err("truncated or incomplete PE optional header".to_owned());
+    }
+    let optional = read_file_range(
+        &mut file,
+        file_len,
+        optional_offset,
+        usize::from(optional_size),
+    )?;
+
+    let format = match u16::from_le_bytes([optional[0], optional[1]]) {
+        0x010b => PeFormat::Pe32,
+        0x020b => PeFormat::Pe32Plus,
+        magic => {
+            return Err(format!(
+                "unsupported PE optional-header magic: 0x{magic:04x}"
+            ));
+        }
+    };
+    let subsystem = Subsystem::from_raw(u16::from_le_bytes([optional[68], optional[69]]));
+
+    Ok(PeInfo {
+        machine,
+        format,
+        subsystem,
+        sections,
+        is_dll: characteristics & 0x2000 != 0,
+    })
 }
 
 fn print_info(path: &Path, info: &PeInfo) {
@@ -349,6 +438,7 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     fn make_pe(machine: u16, format: u16, subsystem: u16, characteristics: u16) -> Vec<u8> {
         let mut data = vec![0_u8; 512];
@@ -429,5 +519,57 @@ mod tests {
     fn rejects_unknown_optional_header_magic() {
         let data = make_pe(0x8664, 0x9999, 2, 0x0002);
         assert!(parse_pe(&data).unwrap_err().contains("unsupported PE"));
+    } 
+    #[test]
+    fn inspect_path_reads_headers_of_large_pe_files() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "aceris-pe-runtime-{}-{nonce}.exe",
+            std::process::id()
+        ));
+
+        let mut file = std::fs::File::create(&path).expect("create temporary PE");
+        file.write_all(&make_pe(0x8664, 0x020b, 2, 0x0002))
+            .expect("write PE headers");
+        file.set_len(128 * 1024 * 1024)
+            .expect("extend sparse PE file");
+        drop(file);
+
+        let result = inspect_path(&path);
+        std::fs::remove_file(&path).expect("remove temporary PE");
+
+        let info = result.expect("inspect headers without loading the complete image");
+        assert_eq!(info.machine, Machine::X86_64);
+        assert_eq!(info.format, PeFormat::Pe32Plus);
+        assert_eq!(info.subsystem, Subsystem::WindowsGui);
     }
+
+    #[test]
+    fn inspect_path_rejects_headers_outside_the_file() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "aceris-pe-runtime-truncated-{}-{nonce}.exe",
+            std::process::id()
+        ));
+
+        let mut bytes = make_pe(0x8664, 0x020b, 2, 0x0002);
+        bytes[0x3c..0x40].copy_from_slice(&u32::MAX.to_le_bytes());
+        std::fs::write(&path, bytes).expect("write truncated PE fixture");
+
+        let result = inspect_path(&path);
+        std::fs::remove_file(&path).expect("remove temporary PE");
+
+        assert!(result.unwrap_err().contains("truncated PE file"));
+    }
+
 }
