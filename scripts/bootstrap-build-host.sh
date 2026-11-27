@@ -17,7 +17,7 @@ if [[ "${EUID}" -ne 0 ]]; then
     echo "Run as root or install sudo." >&2
     exit 1
   fi
-  exec sudo -- "$0" "$@"
+  exec sudo -- bash "$0" "$@"
 fi
 
 export DEBIAN_FRONTEND=noninteractive
