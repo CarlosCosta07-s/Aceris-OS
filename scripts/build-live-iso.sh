@@ -4,6 +4,8 @@
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/base.sh
+source "$ROOT_DIR/scripts/lib/base.sh"
 BUILD_DIR="$ROOT_DIR/.build/aceris-live"
 OUTPUT_DIR="${ACERIS_OUTPUT_DIR:-$ROOT_DIR/dist}"
 VERSION_FILE="$ROOT_DIR/build/live/VERSION"
@@ -13,7 +15,7 @@ if [[ "${EUID}" -ne 0 ]]; then
     echo "The live-build image stage needs root; install sudo or run as root." >&2
     exit 1
   fi
-  exec sudo --preserve-env=ACERIS_OUTPUT_DIR bash "$0" "$@"
+  exec sudo --preserve-env=ACERIS_OUTPUT_DIR,ACERIS_BASE,ACERIS_ALLOW_PLANNED_BASE bash "$0" "$@"
 fi
 
 if [[ ! -r "$VERSION_FILE" ]]; then
@@ -26,6 +28,10 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
   echo "Invalid Aceris OS version: $VERSION" >&2
   exit 1
 fi
+
+aceris_load_base "$ROOT_DIR"
+aceris_require_buildable_base
+printf 'Building Aceris OS %s on Ubuntu %s (%s).\n' "$VERSION" "$UBUNTU_VERSION" "$UBUNTU_SUITE"
 
 for tool in lb debootstrap xorriso mksquashfs grub-mkrescue cargo rustc; do
   if ! command -v "$tool" >/dev/null 2>&1; then
@@ -52,6 +58,8 @@ mkdir -p "$BUILD_DIR" "$OUTPUT_DIR"
 cp -a "$ROOT_DIR/build/live/." "$BUILD_DIR/"
 
 # Stage canonical assets from their source-of-truth files; do not maintain copies.
+aceris_render_os_release "$ROOT_DIR" \
+  "$BUILD_DIR/config/includes.chroot/usr/lib/os-release" "$VERSION"
 install -D -m 0644 \
   "$ROOT_DIR/assets/branding/aceris-os.svg" \
   "$BUILD_DIR/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/aceris-os.svg"
@@ -70,6 +78,9 @@ install -D -m 0755 \
 install -D -m 0755 \
   "$ROOT_DIR/scripts/aceris-welcome.sh" \
   "$BUILD_DIR/config/includes.chroot/usr/bin/aceris-welcome"
+install -D -m 0755 \
+  "$ROOT_DIR/scripts/aceris-migrate.sh" \
+  "$BUILD_DIR/config/includes.chroot/usr/bin/aceris-migrate"
 mkdir -p "$BUILD_DIR/config/includes.chroot/usr/share/aceris-os/profiles/features"
 cp -a "$ROOT_DIR/profiles/features/." "$BUILD_DIR/config/includes.chroot/usr/share/aceris-os/profiles/features/"
 cargo build --manifest-path "$ROOT_DIR/tools/aceris-pe/Cargo.toml" --release --locked
@@ -87,14 +98,16 @@ if [[ -z "$ISO_PATH" || ! -s "$ISO_PATH" ]]; then
   exit 1
 fi
 
-ISO_NAME="Aceris-OS-$VERSION-live-amd64.iso"
+ISO_NAME="Aceris-OS-$VERSION-ubuntu$UBUNTU_VERSION-live-amd64.iso"
 install -m 0644 "$ISO_PATH" "$OUTPUT_DIR/$ISO_NAME"
 (
   cd "$OUTPUT_DIR"
   sha256sum "$ISO_NAME" > "$ISO_NAME.sha256"
   {
     printf 'Aceris OS version: %s\n' "$VERSION"
-    printf 'Ubuntu base suite: resolute (26.04 LTS)\n'
+    printf 'Aceris OS base: %s (%s)\n' "$ACERIS_BASE_NAME" "$ACERIS_BASE_STATUS"
+    printf 'Ubuntu base suite: %s (%s LTS, %s)\n' "$UBUNTU_SUITE" "$UBUNTU_VERSION" "$UBUNTU_NAME"
+    printf 'Ubuntu standard support until: %s\n' "$UBUNTU_SUPPORT_END"
     printf 'Architecture: amd64\n'
     printf 'Image type: Live desktop preview; no installer\n'
     printf 'Build host kernel: %s\n' "$(uname -r)"

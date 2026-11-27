@@ -2,6 +2,20 @@ name: Build Aceris OS Live ISO
 
 on:
   workflow_dispatch:
+    inputs:
+      base:
+        description: "Ubuntu base (see build/live/bases)"
+        required: true
+        default: ubuntu-26.04
+        type: choice
+        options:
+          - ubuntu-26.04
+          - ubuntu-28.04
+      allow_planned_base:
+        description: "Allow a base that is still marked as planned (trial build)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -34,12 +48,14 @@ jobs:
       - name: Build Aceris OS Live ISO
         env:
           ACERIS_OUTPUT_DIR: ${{ github.workspace }}/dist
-        run: sudo --preserve-env=ACERIS_OUTPUT_DIR bash scripts/build-live-iso.sh
+          ACERIS_BASE: ${{ inputs.base }}
+          ACERIS_ALLOW_PLANNED_BASE: ${{ inputs.allow_planned_base && '1' || '0' }}
+        run: sudo --preserve-env=ACERIS_OUTPUT_DIR,ACERIS_BASE,ACERIS_ALLOW_PLANNED_BASE bash scripts/build-live-iso.sh
 
       - name: Upload ISO, checksum and build information
         uses: actions/upload-artifact@v4
         with:
-          name: aceris-os-live-0.1.0-dev.1-amd64
+          name: aceris-os-live-${{ inputs.base }}-amd64
           path: |
             dist/*.iso
             dist/*.sha256

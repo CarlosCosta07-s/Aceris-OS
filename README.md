@@ -26,9 +26,11 @@ A primeira edição terá como alvo computadores **x86-64**. O Acer Aspire 3 com
 
 O Ubuntu 26.04 LTS recebe manutenção de segurança padrão até abril de 2031. O Aceris OS acompanhará a base Ubuntu e documentará separadamente o suporte dos componentes próprios e adicionais que distribuir.
 
+**Duas bases preparadas.** O build escolhe a base em `build/live/BASE` (ou `ACERIS_BASE=ubuntu-28.04`). A 26.04 LTS está ativa. A **28.04 LTS** (prevista para abril de 2028, antes da instalação de testes em janeiro de 2029) já está declarada em `build/live/bases/ubuntu-28.04.env` como *planejada* e será ativada assim que a Canonical publicar o codinome e os pacotes passarem no CI.
+
 | Área | Estado |
 | --- | --- |
-| Sistema-base | **Ubuntu 26.04.1 LTS — aprovado** |
+| Sistema-base | **Ubuntu 26.04.1 LTS — aprovado**; Ubuntu 28.04 LTS preparado como próxima base |
 | Arquitetura inicial | amd64 / x86-64 |
 | Ambiente gráfico | Xfce via Xubuntu Desktop Minimal — selecionado para o primeiro protótipo Live |
 | Gerenciamento de pacotes | APT / pacotes Ubuntu |
@@ -61,6 +63,19 @@ A arte é descrita em Rust e exportada como SVG vetorial autossuficiente:
 A estratégia de compatibilidade com componentes Linux está em [docs/HARDWARE_SUPPORT.md](docs/HARDWARE_SUPPORT.md). O sistema-base inclui kernel Ubuntu, firmware amplo, microcode Intel/AMD, NetworkManager, BlueZ, gerenciamento de energia e descoberta de drivers NVIDIA. Perfis opcionais cobrem a interface Bluetooth, impressoras, scanners, aceleração de mídia e gerenciamento térmico específico de Intel. O comando `aceris-drivers status` ajuda a identificar componentes sem driver vinculado; `sudo aceris-drivers install-nvidia` mostra a recomendação do Ubuntu e só instala após confirmação.
 
 O relatório de inventário ajuda a identificar hardware por IDs PCI/USB e drivers vinculados. O comando `aceris-drivers status` mostra funções PCI sem driver, conectividade, alertas de firmware e VA-API quando disponível. Não instalamos drivers Windows `.inf`/`.sys`: eles não são módulos Linux e não podem ser simplesmente copiados para o Aceris OS.
+
+## Substituir o Windows
+
+O objetivo é que o Aceris OS substitua o Windows no dia a dia. Já vêm na imagem:
+
+- firewall ativo e atualizações de segurança automáticas;
+- leitura de discos NTFS, exFAT e BitLocker;
+- fontes compatíveis com documentos do Office;
+- Gerenciador de Tarefas e Gerenciamento de Disco.
+
+Perfis opcionais trazem Office (LibreOffice), loja de aplicativos (Flathub), Restauração do Sistema (Timeshift), Vincular ao Celular (KDE Connect), Área de Trabalho Remota, Windows Hello por digital, codecs, Steam e ferramentas de desenvolvimento. A implementação própria `aceris-migrate` traz os arquivos do Windows antigo, sempre montando a partição somente leitura.
+
+O mapa completo, com as limitações honestas (anti-cheat, Adobe e outros), está em [docs/WINDOWS_REPLACEMENT.md](docs/WINDOWS_REPLACEMENT.md).
 
 ## Execução de programas Windows
 

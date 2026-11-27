@@ -4,7 +4,8 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_LIST="$ROOT_DIR/build/live/config/package-lists/aceris-base.list.chroot"
-OS_RELEASE="$ROOT_DIR/build/live/config/includes.chroot/usr/lib/os-release"
+OS_RELEASE_TEMPLATE="$ROOT_DIR/build/live/templates/os-release.in"
+BASES_DIR="$ROOT_DIR/build/live/bases"
 DESKTOP_FILE="$ROOT_DIR/build/live/config/includes.chroot/usr/share/applications/aceris-hardware-report.desktop"
 PE_DESKTOP_FILE="$ROOT_DIR/build/live/config/includes.chroot/usr/share/applications/aceris-exe.desktop"
 DRIVER_DESKTOP_FILE="$ROOT_DIR/build/live/config/includes.chroot/usr/share/applications/aceris-drivers.desktop"
@@ -37,7 +38,9 @@ for arg in "$@"; do
 done
 
 [[ -s "$PACKAGE_LIST" ]] || fail "Missing package manifest: $PACKAGE_LIST"
-[[ -s "$OS_RELEASE" ]] || fail "Missing Aceris OS os-release overlay"
+[[ -s "$OS_RELEASE_TEMPLATE" ]] || fail "Missing Aceris OS os-release template"
+[[ ! -e "$ROOT_DIR/build/live/config/includes.chroot/usr/lib/os-release" ]] \
+  || fail "os-release must be rendered from the template, not checked into includes.chroot"
 [[ -s "$DESKTOP_FILE" ]] || fail "Missing hardware report desktop launcher"
 [[ -s "$PE_DESKTOP_FILE" ]] || fail "Missing Aceris PE desktop launcher"
 [[ -s "$DRIVER_DESKTOP_FILE" ]] || fail "Missing Aceris driver diagnostics desktop launcher"
@@ -50,9 +53,34 @@ done
 [[ -s "$LOCALE_FILE" ]] || fail "Missing default locale configuration"
 [[ -x "$LOCALE_HOOK" ]] || fail "Locale chroot hook is missing or not executable"
 
-grep -Fqx 'ID=acerisos' "$OS_RELEASE" || fail "Unexpected os-release ID"
-grep -Fqx 'ID_LIKE="ubuntu debian"' "$OS_RELEASE" || fail "Unexpected os-release ID_LIKE"
-grep -Fqx 'UBUNTU_CODENAME=resolute' "$OS_RELEASE" || fail "Unexpected Ubuntu base codename"
+grep -Fqx 'ID=acerisos' "$OS_RELEASE_TEMPLATE" || fail "Unexpected os-release ID"
+grep -Fqx 'ID_LIKE="ubuntu debian"' "$OS_RELEASE_TEMPLATE" || fail "Unexpected os-release ID_LIKE"
+grep -Fqx 'UBUNTU_CODENAME=@UBUNTU_SUITE@' "$OS_RELEASE_TEMPLATE" || fail "os-release must take the codename from the base"
+
+# shellcheck source=lib/base.sh
+source "$ROOT_DIR/scripts/lib/base.sh"
+REQUESTED_BASE="${ACERIS_BASE:-}"
+for base_file in "$BASES_DIR"/*.env; do
+  base_name="$(basename "$base_file" .env)"
+  ACERIS_BASE="$base_name" aceris_load_base "$ROOT_DIR" || fail "Cannot load base $base_name"
+  case "$ACERIS_BASE_STATUS" in
+    active)
+      [[ "$UBUNTU_SUITE" =~ ^[a-z]+$ ]] || fail "Active base $base_name needs a valid Ubuntu suite"
+      rendered="$(mktemp)"
+      aceris_render_os_release "$ROOT_DIR" "$rendered" "0.0.0-check"
+      grep -Fqx "UBUNTU_CODENAME=$UBUNTU_SUITE" "$rendered" || fail "os-release rendering failed for $base_name"
+      ! grep -q '@[A-Z_]*@' "$rendered" || fail "Unrendered placeholder left in os-release for $base_name"
+      rm -f -- "$rendered"
+      ;;
+    planned) ;;
+    *) fail "Base $base_name has unknown status: $ACERIS_BASE_STATUS" ;;
+  esac
+  [[ "$UBUNTU_VERSION" == "${base_name#ubuntu-}" ]] || fail "Base $base_name declares version $UBUNTU_VERSION"
+done
+ACERIS_BASE="$REQUESTED_BASE"
+[[ -n "$ACERIS_BASE" ]] || unset ACERIS_BASE
+aceris_load_base "$ROOT_DIR" || fail "Cannot load the selected base"
+aceris_require_buildable_base || fail "The selected base (ACERIS_BASE or build/live/BASE) is not buildable"
 
 grep -Fqx 'Exec=xfce4-terminal --hold --execute /usr/lib/aceris-os/collect-hardware-report.sh' "$DESKTOP_FILE" \
   || fail "Hardware report launcher has an unexpected Exec command"
@@ -103,6 +131,11 @@ required=(
   locales
   language-pack-pt
   zenity
+  ufw
+  apparmor
+  unattended-upgrades
+  ntfs-3g
+  cryptsetup
   linux-firmware
   firmware-sof-signed
   intel-microcode
@@ -121,19 +154,29 @@ for package in "${required[@]}"; do
 done
 
 bash -n "$ROOT_DIR/scripts/configure-live-build.sh"
+bash -n "$ROOT_DIR/scripts/lib/base.sh"
 bash -n "$ROOT_DIR/scripts/build-live-iso.sh"
 bash -n "$ROOT_DIR/scripts/bootstrap-build-host.sh"
 bash -n "$ROOT_DIR/tools/collect-hardware-report.sh"
 bash -n "$ROOT_DIR/scripts/install-feature-profile.sh"
 bash -n "$ROOT_DIR/scripts/aceris-drivers.sh"
 bash -n "$ROOT_DIR/scripts/aceris-welcome.sh"
-sh -n "$LOCALE_HOOK"
+bash -n "$ROOT_DIR/scripts/aceris-migrate.sh"
+bash "$ROOT_DIR/tests/test-aceris-migrate.sh"
+for hook in "$ROOT_DIR"/build/live/config/hooks/normal/*.hook.chroot; do
+  [[ -x "$hook" ]] || fail "Chroot hook is not executable: ${hook##*/}"
+  sh -n "$hook"
+done
+[[ -x "$ROOT_DIR/build/live/config/hooks/normal/0910-aceris-security.hook.chroot" ]] \
+  || fail "Security hook (firewall and automatic security updates) is missing"
 
 if command -v shellcheck >/dev/null 2>&1; then
   shellcheck --severity=warning \
     "$ROOT_DIR"/scripts/*.sh \
+    "$ROOT_DIR"/scripts/lib/*.sh \
+    "$ROOT_DIR"/tests/*.sh \
     "$ROOT_DIR"/tools/collect-hardware-report.sh \
-    "$LOCALE_HOOK"
+    "$ROOT_DIR"/build/live/config/hooks/normal/*.hook.chroot
 fi
 
 # The installer allowlist and the profile files must describe the same set.
@@ -194,4 +237,4 @@ if "$CHECK_LIVE_BUILD"; then
   )
 fi
 
-printf 'Aceris OS Live configuration validated (%d packages).\n' "${#packages[@]}"
+printf 'Aceris OS Live configuration validated for %s (%s, %d packages).\n' "$ACERIS_BASE_NAME" "$UBUNTU_SUITE" "${#packages[@]}"

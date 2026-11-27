@@ -33,7 +33,6 @@ O firmware permanece vindo dos repositórios Ubuntu, com origem e licenças pró
 
 - `build/live/VERSION`: versão da imagem.
 - `build/live/config/package-lists/aceris-base.list.chroot`: manifesto dos pacotes.
-- `build/live/config/includes.chroot/usr/lib/os-release`: identidade do sistema Live.
 - `scripts/bootstrap-build-host.sh`: instala as ferramentas do host de build.
 - `scripts/configure-live-build.sh`: configura o live-build no modo Ubuntu.
 - `scripts/build-live-iso.sh`: prepara overlays e gera a ISO.
@@ -41,6 +40,10 @@ O firmware permanece vindo dos repositórios Ubuntu, com origem e licenças pró
 - `scripts/aceris-drivers.sh`: diagnóstico de drivers e instalação NVIDIA após confirmação.
 - `aceris-drivers.desktop`: atalho de diagnóstico disponível no menu de aplicativos Xfce.
 - `build/live/config/hooks/normal/0900-aceris-locale.hook.chroot`: gera os locales pt_BR/en_US e define idioma e fuso dentro do chroot.
+- `build/live/BASE` e `build/live/bases/*.env`: base Ubuntu selecionada (26.04 ativa, 28.04 planejada). Use `ACERIS_BASE=ubuntu-28.04` para escolher outra.
+- `build/live/templates/os-release.in`: identidade do sistema, gerada com o codinome da base durante o build.
+- `build/live/config/hooks/normal/0910-aceris-security.hook.chroot`: ativa o firewall e as atualizações automáticas de segurança.
+- `scripts/aceris-migrate.sh`: migração somente leitura dos arquivos do Windows, instalada como `/usr/bin/aceris-migrate` (testes em `tests/`).
 - `build/live/config/includes.chroot/etc/default/{locale,keyboard}`: idioma e teclado padrão.
 - `scripts/aceris-welcome.sh`: tela de boas-vindas instalada como `/usr/bin/aceris-welcome`, com atalho no menu e autostart em `/etc/xdg/autostart`.
 - `profiles/features/`: conjuntos opcionais de pacotes para hardware/periféricos e compatibilidade Windows.
@@ -59,6 +62,13 @@ O ícone, o relatório de hardware, o instalador de perfis e o binário `aceris-
 | `gaming-steam` | steam-installer, Mesa Vulkan/DRI 32 bits | Ativa i386; a licença Steam é exibida e precisa ser aceita pelo usuário |
 | `windows-compat` | Wine, wine-binfmt, winetricks | Programas Windows 64 bits |
 | `windows-compat-32bit` | wine32:i386 | Ativa i386 |
+| `office` | LibreOffice Writer/Calc/Impress em pt-BR | Substitui o Microsoft Office |
+| `multimedia` | GStreamer good/bad/ugly/libav, VLC | Codecs comuns do Windows |
+| `flathub` | Flatpak, GNOME Software | Adiciona o remoto Flathub após a instalação |
+| `backup` | Timeshift, Déjà Dup | Restauração do Sistema e Histórico de Arquivos |
+| `phone-link` | KDE Connect | Libera as portas 1714–1764 no ufw |
+| `remote-desktop` | Remmina com RDP/VNC | Área de Trabalho Remota |
+| `fingerprint` | fprintd, libpam-fprintd | Leitores suportados pelo libfprint |
 | `printing`, `scanning`, `bluetooth`, `media-acceleration`, `intel-thermal` | Periféricos e hardware | Ver arquivos em `profiles/features/` |
 
 Pacotes 32 bits são declarados explicitamente com o sufixo `:i386`; o instalador ativa a arquitetura i386 apenas quando o perfil escolhido precisa dela. `aceris-features --list` mostra os perfis revisados e `ACERIS_DRY_RUN=1 aceris-features <perfil>` mostra os pacotes sem instalar nada. O validador garante que a allowlist do instalador, os arquivos de perfil e as opções da tela de boas-vindas permaneçam sincronizados.
@@ -78,7 +88,7 @@ bash scripts/validate-live-config.sh --check-packages --check-live-build
 bash scripts/build-live-iso.sh
 ```
 
-O artefato local é colocado em `dist/Aceris-OS-0.1.0-dev.1-live-amd64.iso`, acompanhado de SHA-256 e informações básicas do build.
+O artefato local é colocado em `dist/Aceris-OS-0.1.0-dev.1-ubuntu26.04-live-amd64.iso`, acompanhado de SHA-256 e informações básicas do build.
 
 Também existe o workflow manual **Actions → Build Aceris OS Live ISO → Run workflow** no GitHub. Ele constrói a mesma imagem na infraestrutura do GitHub Actions e publica ISO, checksum e build-info por sete dias. Esse workflow é manual para não gerar uma imagem completa em cada commit. A execução precisa terminar com sucesso antes que o artefato seja disponibilizado na aba de artifacts.
 

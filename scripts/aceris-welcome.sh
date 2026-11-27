@@ -41,6 +41,13 @@ TITLE="Bem-vindo ao Aceris OS"
 
 # Profile id | pt-BR description. Ids must match the aceris-features allowlist.
 PROFILES=(
+  "office|Escritório: LibreOffice em português (substitui o Microsoft Office)"
+  "multimedia|Codecs de áudio e vídeo e o player VLC"
+  "flathub|Loja de aplicativos com Flathub (substitui a Microsoft Store)"
+  "backup|Restauração do sistema (Timeshift) e backup de arquivos (Déjà Dup)"
+  "phone-link|Integração com celular Android (KDE Connect, como o Vincular ao Celular)"
+  "remote-desktop|Área de trabalho remota RDP/VNC (Remmina)"
+  "fingerprint|Login por impressão digital, como o Windows Hello (leitores compatíveis)"
   "development|Desenvolvimento: C/C++, Rust, Python, Git e depurador"
   "gaming|Jogos: GameMode, MangoHud e ferramentas Vulkan"
   "gaming-steam|Steam (licença exibida antes de instalar; ativa pacotes 32 bits)"
@@ -105,6 +112,7 @@ while true; do
       --width=620 --height=420 \
       --column="Ação" --column="Descrição" \
       --hide-column=1 --print-column=1 \
+      "migrate" "Trazer meus arquivos do Windows (Documentos, Imagens, Músicas…)" \
       "profiles" "Instalar recursos opcionais (desenvolvimento, jogos, impressoras…)" \
       "drivers" "Ver diagnóstico de drivers e recomendação NVIDIA" \
       "report" "Gerar relatório de hardware para a matriz de compatibilidade" \
@@ -115,6 +123,9 @@ while true; do
   case "$choice" in
     profiles) choose_profiles ;;
     drivers) run_in_terminal aceris-drivers status ;;
+    migrate)
+      run_in_terminal bash -c 'aceris-migrate list; echo; echo "Próximo passo: aceris-migrate plan --device /dev/XYZ"; echo "Depois: aceris-migrate copy --device /dev/XYZ"; echo "O Windows é montado somente leitura e nunca é alterado."'
+      ;;
     report) run_in_terminal /usr/lib/aceris-os/collect-hardware-report.sh ;;
     dismiss)
       mkdir -p -- "$STATE_DIR"

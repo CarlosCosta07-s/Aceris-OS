@@ -72,6 +72,28 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [ ] Criar runtime mínimo de console x86-64 sem Wine, com processos, arquivos, memória, threads e sincronização.
 - [ ] Evoluir um runtime Win32 próprio em módulos compatíveis e testáveis, conforme [NATIVE_WINDOWS_RUNTIME.md](NATIVE_WINDOWS_RUNTIME.md).
 
+## Fase 3B — Substituição do Windows
+
+Mapa completo em [WINDOWS_REPLACEMENT.md](WINDOWS_REPLACEMENT.md).
+
+- [x] Ativar o firewall `ufw` por padrão (bloquear entrada, liberar saída) e incluir `gufw`.
+- [x] Ativar as atualizações automáticas de segurança (`unattended-upgrades`).
+- [x] Incluir suporte a NTFS, exFAT, FAT e BitLocker (somente leitura via `cryptsetup`), além de fontes métricas compatíveis com o Office.
+- [x] Incluir Gerenciador de Tarefas, Gerenciamento de Disco e compactador de arquivos.
+- [x] Criar os perfis `office`, `multimedia`, `flathub`, `backup`, `phone-link`, `remote-desktop` e `fingerprint`, com passos pós-instalação revisados (remoto Flathub, portas do KDE Connect).
+- [x] Criar o `aceris-migrate` (somente leitura, sem sobrescrever, com detecção de BitLocker e hibernação) e seus testes automatizados.
+- [ ] Criar o `aceris-update`: atualização única de APT, Flatpak e firmware, com snapshot Timeshift antes.
+- [ ] Migrar favoritos e senhas exportadas dos navegadores (Edge/Chrome/Firefox) com consentimento.
+- [ ] Integrar ao instalador a criptografia LUKS2 (equivalente ao BitLocker) e o dual boot seguro com o Windows.
+- [ ] Validar no hardware real: KDE Connect, leitor de digital, Steam/Proton, impressão e migração a partir de um Windows 11 real.
+
+## Base Ubuntu
+
+- [x] Parametrizar o build por base (`build/live/BASE`, `ACERIS_BASE`) com `os-release` gerado por template.
+- [x] Declarar o Ubuntu 28.04 LTS como base planejada; o build recusa bases sem codinome.
+- [ ] Preencher o codinome do 28.04 quando a Canonical anunciar e validar os pacotes no CI.
+- [ ] Decidir até março de 2028 qual base será usada na instalação de testes de 01/01/2029.
+
 ## Fase 4 — Drivers e perfis de uso
 
 - [ ] Validar módulos e firmwares para as variantes físicas de Aspire 3 testadas.

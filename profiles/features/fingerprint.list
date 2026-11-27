@@ -1,0 +1,4 @@
+# Windows Hello fingerprint equivalent for supported readers (libfprint).
+# Enroll after install with: fprintd-enroll
+fprintd
+libpam-fprintd

@@ -1,0 +1,9 @@
+# Office suite (Microsoft Office replacement) in Brazilian Portuguese.
+# Base image already ships Calibri/Cambria/Arial-compatible fonts for document fidelity.
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-gtk3
+libreoffice-l10n-pt-br
+libreoffice-help-pt-br
+hyphen-pt-br

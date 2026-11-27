@@ -1,0 +1,6 @@
+# Audio/video codecs and player for common Windows media formats (MP4/H.264, MKV, MP3, AAC).
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-plugins-ugly
+gstreamer1.0-libav
+vlc

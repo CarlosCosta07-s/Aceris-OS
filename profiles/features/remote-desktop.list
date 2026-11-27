@@ -1,0 +1,4 @@
+# Remote Desktop Connection equivalent: RDP and VNC client.
+remmina
+remmina-plugin-rdp
+remmina-plugin-vnc

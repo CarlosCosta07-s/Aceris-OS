@@ -40,3 +40,30 @@ mokutil
 fwupd
 nvme-cli
 smartmontools
+
+# Windows replacement essentials: security on by default.
+# ufw is the firewall (enabled by a chroot hook), AppArmor confines services,
+# unattended-upgrades applies Ubuntu security updates automatically.
+ufw
+gufw
+apparmor
+unattended-upgrades
+
+# Read and write Windows/USB file systems; cryptsetup also opens BitLocker volumes.
+ntfs-3g
+exfatprogs
+dosfstools
+cryptsetup
+rsync
+
+# Everyday tools Windows users expect: task manager, disk management, archives.
+xfce4-taskmanager
+gnome-disk-utility
+file-roller
+
+# Fonts metric-compatible with Arial/Times/Courier and Calibri/Cambria for Office files.
+fonts-liberation2
+fonts-crosextra-carlito
+fonts-crosextra-caladea
+fonts-noto-core
+fonts-noto-color-emoji

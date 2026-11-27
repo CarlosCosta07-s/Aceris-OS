@@ -1,0 +1,5 @@
+# Microsoft Store equivalent: graphical software center with Flathub apps
+# (Bottles, Heroic, OBS, Discord, Spotify and others published by their developers).
+flatpak
+gnome-software
+gnome-software-plugin-flatpak

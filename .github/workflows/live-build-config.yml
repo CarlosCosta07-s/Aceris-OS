@@ -9,6 +9,7 @@ on:
       - "tools/collect-hardware-report.sh"
       - "tools/aceris-pe/**"
       - "profiles/features/**"
+      - "tests/**"
       - ".github/workflows/live-build-config.yml"
   pull_request:
     paths:
@@ -17,6 +18,7 @@ on:
       - "tools/collect-hardware-report.sh"
       - "tools/aceris-pe/**"
       - "profiles/features/**"
+      - "tests/**"
       - ".github/workflows/live-build-config.yml"
   workflow_dispatch:
 

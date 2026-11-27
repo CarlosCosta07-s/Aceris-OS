@@ -1,0 +1,5 @@
+# System Restore and File History equivalents.
+# Timeshift: system snapshots (rsync or Btrfs) to roll back after a bad update.
+timeshift
+# Déjà Dup: scheduled, encrypted backups of personal files.
+deja-dup

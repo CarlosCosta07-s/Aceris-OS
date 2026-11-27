@@ -16,6 +16,13 @@ ALLOWED_PROFILES=(
   development
   gaming
   gaming-steam
+  office
+  multimedia
+  backup
+  phone-link
+  remote-desktop
+  fingerprint
+  flathub
 )
 
 # Profiles whose packages carry a license the user must read and accept.
@@ -115,5 +122,23 @@ fi
 
 apt-get update
 apt-get install --no-install-recommends -y "${PACKAGES[@]}"
+
+# Reviewed post-install steps. Each one is tied to a single profile on purpose.
+case "$PROFILE" in
+  flathub)
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    echo "Flathub enabled. Open 'Software' (gnome-software) to browse apps."
+    ;;
+  phone-link)
+    # KDE Connect discovers and talks to phones on ports 1714-1764 (TCP and UDP).
+    if command -v ufw >/dev/null 2>&1; then
+      ufw allow 1714:1764/udp comment 'KDE Connect'
+      ufw allow 1714:1764/tcp comment 'KDE Connect'
+    fi
+    ;;
+  fingerprint)
+    echo "Enroll a finger with: fprintd-enroll (run as your normal user)."
+    ;;
+esac
 
 printf 'Aceris OS feature profile installed: %s\n' "$PROFILE"
