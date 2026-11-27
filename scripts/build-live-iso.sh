@@ -13,7 +13,7 @@ if [[ "${EUID}" -ne 0 ]]; then
     echo "The live-build image stage needs root; install sudo or run as root." >&2
     exit 1
   fi
-  exec sudo --preserve-env=ACERIS_OUTPUT_DIR "$0" "$@"
+  exec sudo --preserve-env=ACERIS_OUTPUT_DIR bash "$0" "$@"
 fi
 
 if [[ ! -r "$VERSION_FILE" ]]; then
