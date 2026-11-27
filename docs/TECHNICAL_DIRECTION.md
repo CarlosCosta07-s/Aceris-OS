@@ -43,7 +43,7 @@ Não definir requisitos mínimos finais apenas com base nos 8 GB de RAM.
 
 ## 4. Estratégia de drivers para a família Aspire 3
 
-O nome comercial Aspire 3 cobre diferentes gerações e configurações. A Acer publica, por exemplo, opções Intel, Atheros e Realtek de WLAN/Bluetooth para algumas variantes A315-34 e opções de GPU AMD RX 640/RX 625, WLAN e touchpads diferentes para A315-23G. Esses catálogos demonstram variações de componentes; não provam compatibilidade Linux e não devem ser usados como uma lista de drivers Windows a instalar.
+O nome comercial Aspire 3 cobre diferentes gerações e configurações. A Acer publica, por exemplo, WLAN Intel/MediaTek/Realtek e touchpads ELAN/Synaptics para A314-35; GPU AMD RX 640/RX 625 para A315-23G; Intel UMA e NVIDIA MX350 para A315-58G; e plataforma AMD para A315-42G. Esses catálogos demonstram variações de componentes; não provam compatibilidade Linux e não devem ser usados como uma lista de drivers Windows a instalar.
 
 A política está detalhada em [DRIVER_SUPPORT.md](DRIVER_SUPPORT.md) e [ASPIRE_3_COMPATIBILITY.md](ASPIRE_3_COMPATIBILITY.md).
 
