@@ -18,7 +18,7 @@ use std::{
 const OUTPUT: &str = "assets/branding/aceris-os.svg";
 
 /// Canonical vector artwork. The acerola and leaf retain the Aceris family
-/// identity; the orbit and circuit details distinguish the operating system.
+/// identity; a Linux-inspired penguin mascot distinguishes the operating system.
 const ICON_SVG: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="title description">
   <title id="title">Aceris OS</title>
@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn icon_preserves_the_aceris_fruit_palette() {
-        for colour in ["#E5173F", "#FF7775", "#8E0A2B", "#2E8B3E", "#86D95F"] {
+        for colour in ["#F01E49", "#FF8582", "#A90932", "#258344", "#8BE36A"] {
             assert!(ICON_SVG.contains(colour), "missing brand colour {colour}");
         }
     }
