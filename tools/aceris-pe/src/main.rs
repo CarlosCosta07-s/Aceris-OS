@@ -130,6 +130,7 @@ struct PeSection {
     virtual_size: u32,
     virtual_address: u32,
     raw_size: u32,
+    raw_pointer: u32,
     characteristics: u32,
 }
 
@@ -156,24 +157,48 @@ fn range_end(start: u64, size: u64, label: &str) -> Result<u64, String> {
         .ok_or_else(|| format!("{label} range overflow"))
 }
 
-fn section_contains_file_backed_range(section: &PeSection, address: u64, size: u64) -> bool {
-    let start = u64::from(section.virtual_address);
-    let raw_size = u64::from(section.raw_size);
-    let virtual_size = if section.virtual_size == 0 {
-        raw_size
-    } else {
-        u64::from(section.virtual_size)
-    };
-    let file_backed_virtual_size = raw_size.min(virtual_size);
+fn rva_to_file_offset(
+    rva: u64,
+    size: u64,
+    file_len: u64,
+    size_of_headers: u64,
+    sections: &[PeSection],
+) -> Result<u64, String> {
+    let end = range_end(rva, size, "RVA")?;
 
-    let Some(end) = address.checked_add(size) else {
-        return false;
-    };
-    let Some(section_end) = start.checked_add(file_backed_virtual_size) else {
-        return false;
-    };
+    if rva < size_of_headers && end <= size_of_headers && end <= file_len {
+        return Ok(rva);
+    }
 
-    address >= start && end <= section_end
+    for section in sections {
+        let section_start = u64::from(section.virtual_address);
+        let raw_size = u64::from(section.raw_size);
+        let virtual_size = if section.virtual_size == 0 {
+            raw_size
+        } else {
+            u64::from(section.virtual_size)
+        };
+        let file_backed_size = raw_size.min(virtual_size);
+        let Some(section_end) = section_start.checked_add(file_backed_size) else {
+            continue;
+        };
+
+        if rva < section_start || end > section_end {
+            continue;
+        }
+
+        let delta = rva - section_start;
+        let file_offset = u64::from(section.raw_pointer)
+            .checked_add(delta)
+            .ok_or_else(|| "RVA-to-file offset overflow".to_owned())?;
+        let file_end = range_end(file_offset, size, "mapped RVA file")?;
+        if file_end > file_len {
+            return Err("RVA maps beyond the end of the file".to_owned());
+        }
+        return Ok(file_offset);
+    }
+
+    Err("RVA is not backed by file data".to_owned())
 }
 
 fn validate_directory(
@@ -208,14 +233,9 @@ fn validate_directory(
         }
         if index == 8 {
             // IMAGE_DIRECTORY_ENTRY_GLOBALPTR is a single RVA and has no size.
-            let mapped = sections
-                .iter()
-                .any(|section| section_contains_file_backed_range(section, address, 4));
-            return if mapped {
-                Ok(())
-            } else {
-                Err("global pointer directory is not backed by section data".to_owned())
-            };
+            return rva_to_file_offset(address, 4, file_len, size_of_headers, sections)
+                .map(|_| ())
+                .map_err(|_| "global pointer directory is not backed by section data".to_owned());
         }
         return Err(format!("data directory {index} has an address but no size"));
     }
@@ -225,15 +245,7 @@ fn validate_directory(
         return Ok(());
     }
 
-    let mapped = sections
-        .iter()
-        .any(|section| section_contains_file_backed_range(section, address, size));
-    if !mapped {
-        return Err(format!(
-            "data directory {index} is not contained in file-backed headers or one section"
-        ));
-    }
-    Ok(())
+    rva_to_file_offset(address, size, file_len, size_of_headers, sections).map(|_| ())
 }
 
 fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeInfo, String> {
@@ -408,6 +420,7 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
             virtual_size,
             virtual_address,
             raw_size,
+            raw_pointer,
             characteristics: section_characteristics,
         });
     }
@@ -819,6 +832,27 @@ mod tests {
         std::fs::remove_file(&path).expect("remove temporary PE");
 
         assert!(result.unwrap_err().contains("truncated PE file"));
+    }
+
+    #[test]
+    fn maps_rva_to_header_and_section_file_offsets() {
+        let section = PeSection {
+            virtual_size: 0x300,
+            virtual_address: 0x1000,
+            raw_size: 0x200,
+            raw_pointer: 0x400,
+            characteristics: 0x6000_0020,
+        };
+
+        assert_eq!(
+            rva_to_file_offset(0x100, 0x20, 0x800, 0x200, &[section]).unwrap(),
+            0x100
+        );
+        assert_eq!(
+            rva_to_file_offset(0x1040, 0x10, 0x800, 0x200, &[section]).unwrap(),
+            0x440
+        );
+        assert!(rva_to_file_offset(0x1200, 0x10, 0x800, 0x200, &[section]).is_err());
     }
 
     #[test]
