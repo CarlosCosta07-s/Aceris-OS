@@ -61,6 +61,8 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Integrar o comando `aceris-exe run` com Wine para executar o PE original sem conversão de arquivo.
 - [ ] Testar executáveis Windows GUI e console reais, x86 e x86-64, em ambientes limpos.
 - [x] Alterar a inspeção PE para ler apenas os cabeçalhos com I/O posicionado, sem carregar o payload inteiro; adicionar teste com arquivo esparso grande e offset truncado.
+- [x] Validar a tabela de seções PE, contagem, alinhamentos, intervalos brutos/virtuais, SizeOfHeaders, SizeOfImage, ponto de entrada e localização file-backed dos diretórios de dados.
+- [x] Tratar o diretório de certificado como offset de arquivo, não como RVA, e adicionar regressões de limites/overlap.
 - [ ] Executar e validar no CI os testes do parser PE com as novas regressões.
 - [ ] Implementar validação da tabela de seções, alinhamentos, diretórios de dados e mapeamento RVA/offset.
 - [ ] Implementar mapeamento seguro de PE32+ x86-64, proteções de páginas e relocations suportadas.
