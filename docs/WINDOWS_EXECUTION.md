@@ -18,7 +18,7 @@ O Ubuntu 26.04 publica Wine 10, `wine64`, `wine32`, `wine-binfmt` e `winetricks`
 
 ## Leitura segura do arquivo PE
 
-A inspeção usa leitura posicionada, sem carregar o payload inteiro do executável. Além dos cabeçalhos DOS/COFF/opcional, o parser valida a tabela de seções, contagem, alinhamentos, intervalos brutos/virtuais, limites de `SizeOfHeaders` e `SizeOfImage`, o ponto de entrada e a localização dos diretórios de dados em conteúdo file-backed. O diretório de certificado é interpretado como offset de arquivo, conforme o formato PE.
+A inspeção usa leitura posicionada, sem carregar o payload inteiro do executável. Além dos cabeçalhos DOS/COFF/opcional, o parser valida a tabela de seções, contagem, alinhamentos, intervalos brutos/virtuais, limites de `SizeOfHeaders` e `SizeOfImage`, o ponto de entrada e a localização dos diretórios de dados em conteúdo file-backed. O diretório de certificado é interpretado como offset de arquivo, conforme o formato PE. O helper `rva_to_file_offset` converte referências RVA de cabeçalhos/seções em offsets de arquivo e rejeita intervalos sem backing no arquivo.
 
 Isso ainda não valida o conteúdo interno de cada diretório. Imports, relocations, TLS, recursos e load configuration ainda precisam de parsers próprios antes que um loader Aceris possa mapear ou executar a imagem.
 
