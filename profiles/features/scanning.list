@@ -1,0 +1,4 @@
+# SANE scanner backends and network scanner discovery.
+sane-utils
+sane-airscan
+simple-scan
