@@ -24,7 +24,8 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Selecionar `live-build` em modo Ubuntu para a primeira prova de conceito.
 - [x] Criar manifesto inicial com Xubuntu Desktop Minimal, kernel genérico, `casper`, `linux-firmware`, firmware SOF e ferramentas de diagnóstico.
 - [x] Criar scripts para preparar o host, configurar o live-build e gerar a ISO.
-- [x] Adicionar CI para validar nomes de pacotes, scripts e configuração de imagem.
+- [x] Adicionar CI para validar nomes de pacotes, scripts, lançador de diagnóstico e configuração de imagem.
+- [x] Adicionar workflow manual para gerar a ISO e publicar ISO/checksum/build-info como artefatos temporários.
 - [ ] Construir a primeira imagem Live baseada no Ubuntu 26.04 LTS.
 - [ ] Inicializar em UEFI a partir de USB.
 - [ ] Confirmar que a sessão Live não altera o disco e ainda não possui instalador.
