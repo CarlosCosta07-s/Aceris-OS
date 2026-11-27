@@ -11,7 +11,7 @@
 - **Pacotes:** formato e ferramentas nativas Ubuntu (APT e pacotes DEB).
 - **Idioma principal:** português brasileiro.
 
-A escolha da versão LTS prioriza previsibilidade e janela longa de manutenção. A lista oficial de versões do Ubuntu informa manutenção de segurança padrão do Ubuntu 26.04 LTS até maio de 2031.
+A escolha da versão LTS prioriza previsibilidade e janela longa de manutenção. A lista oficial de versões do Ubuntu informa manutenção de segurança padrão do Ubuntu 26.04 LTS até abril de 2031.
 
 ## 2. Ambiente gráfico
 
@@ -62,7 +62,7 @@ O script [../tools/collect-hardware-report.sh](../tools/collect-hardware-report.
 
 Ubuntu 26.04 divide o firmware Linux em pacotes por famílias de dispositivos, incluindo Intel wireless/graphics, AMD graphics, Realtek, Qualcomm wireless, MediaTek e Broadcom wireless. O manifesto da ISO deverá decidir entre o metapacote e os subconjuntos depois de medir cobertura e tamanho.
 
-O mecanismo ubuntu-drivers é o caminho suportado pelo Ubuntu para selecionar drivers NVIDIA e, por padrão, usa módulos pré-compilados/assinados apropriados ao Secure Boot. A instalação de driver proprietário deve ser transparente e opcional.
+O mecanismo ubuntu-drivers é o caminho suportado pelo Ubuntu para selecionar drivers NVIDIA e, por padrão, usa módulos pré-compilados/assinados apropriados ao Secure Boot. A instalação de driver proprietário deve ser transparente e opcional. O primeiro manifesto inclui `linux-firmware` completo para maximizar a probabilidade de Wi-Fi, Bluetooth, gráficos e áudio funcionarem em variantes ainda não identificadas.
 
 A criptografia TPM/FDE da versão 26.04 possui limitações de kernel/módulos descritas nas notas oficiais, inclusive cenários envolvendo VMD. Não ativar esse modo por padrão até testar o armazenamento e a recuperação nas variantes-alvo.
 
@@ -70,7 +70,7 @@ A criptografia TPM/FDE da versão 26.04 possui limitações de kernel/módulos d
 
 **Manifesto implementado; ISO ainda não construída.**
 
-- `xubuntu-desktop-minimal` para a sessão Xfce e utilitários desktop mínimos.
+- `xubuntu-desktop-minimal` e `xfce4-terminal` para a sessão Xfce e a ferramenta terminal do lançador de diagnóstico.
 - `casper` para inicialização da sessão Live.
 - `linux-generic` para o kernel genérico Ubuntu.
 - `linux-firmware` e `firmware-sof-signed` para uma cobertura ampla inicial de Wi-Fi, Bluetooth, gráficos e áudio.
@@ -84,7 +84,7 @@ Ferramentas de desenvolvimento, Android SDK, Steam, Proton, Lutris e Blender nã
 
 ## 6. Identidade e integração do ícone
 
-O ícone do sistema preserva a acerola vermelha e a folha verde do emulador Aceris, acrescentando halo/circuitos ciano e violeta próprios do sistema operacional.
+O ícone do sistema usa um monograma A com um controle integrado ao recorte central e uma faixa verde inspirada na folha do emblema do emulador Aceris. O vermelho, o violeta e o fundo roxo mantêm a identidade compartilhada.
 
 A fonte canônica é [tools/branding/src/main.rs](../tools/branding/src/main.rs), que gera [assets/branding/aceris-os.svg](../assets/branding/aceris-os.svg). A arte é SVG autossuficiente e não baixa fontes, imagens ou recursos externos.
 
@@ -107,7 +107,7 @@ A Canonical documenta a construção de imagens Ubuntu por meio de `ubuntu-cdima
 ## 8. Critérios para aprovar a primeira imagem
 
 - Inicialização Live em UEFI.
-- Instalação limpa em disco de teste.
+- Inicialização Live sem alterar o disco; a primeira imagem ainda não contém instalador.
 - Wi-Fi, áudio, vídeo, teclado, touchpad e suspensão funcionais no Acer Aspire 3 testado.
 - Atualização completa sem quebrar o sistema.
 - Medição de RAM em repouso, tempo de inicialização e espaço ocupado.
