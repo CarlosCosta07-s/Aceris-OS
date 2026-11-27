@@ -1,3 +1,8 @@
-# Optional hardware video acceleration for supported Intel GPUs.
+# Hardware video acceleration backends and diagnostics.
+# Intel Gen8+ VA-API; older Intel support is selected only when compatible.
 intel-media-va-driver
+i965-va-driver
+# Mesa Gallium VA-API/VDPAU implementation for supported AMD/Intel GPUs.
+mesa-libgallium
 mesa-vulkan-drivers
+vainfo
