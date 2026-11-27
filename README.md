@@ -33,7 +33,7 @@ O Ubuntu 26.04 LTS recebe manutenção de segurança padrão até abril de 2031.
 | Ambiente gráfico | Xfce via Xubuntu Desktop Minimal — selecionado para o primeiro protótipo Live |
 | Gerenciamento de pacotes | APT / pacotes Ubuntu |
 | Kernel | Kernel Ubuntu, sem modificações próprias na primeira fase |
-| Firmware | Pacotes oficiais linux-firmware do Ubuntu, escolhidos por cobertura e tamanho |
+| Firmware | Metapacote oficial `linux-firmware` no protótipo para ampliar cobertura inicial |
 | Drivers NVIDIA | Ferramentas e pacotes oficiais Ubuntu, apenas quando detectados e autorizados |
 | Idioma principal | Português do Brasil |
 | Idioma adicional | Inglês |
@@ -98,6 +98,7 @@ Pacotes, firmwares, drivers, temas e outros componentes de terceiros mantêm sua
 - [x] Script de inventário de hardware criado.
 - [x] Manifesto inicial de pacotes e configuração `live-build` para o protótipo Live.
 - [x] Scripts de preparação, configuração e validação do ambiente de build.
+- [x] Workflow manual do GitHub Actions para gerar e publicar o artefato ISO como workflow artifact.
 - [ ] Gerar e validar a primeira ISO Live em VM UEFI.
 - [ ] Inventário completo do hardware de referência.
 - [ ] Validar o ambiente Xfce no hardware real.
