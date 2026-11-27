@@ -7,6 +7,8 @@ on:
       - "build/live/**"
       - "scripts/**"
       - "tools/collect-hardware-report.sh"
+      - "tools/aceris-pe/**"
+      - "profiles/features/**"
       - ".github/workflows/live-build-config.yml"
   workflow_dispatch:
 
@@ -35,6 +37,14 @@ jobs:
             dosfstools \
             rsync
 
-      - name: Validate package manifest and scripts
+      - name: Install Rust toolchain
+        run: sudo apt-get install -y --no-install-recommends cargo rustc rustfmt
+
+      - name: Enable i386 package metadata for optional 32-bit profile validation
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+
+      - name: Validate package manifest, feature profiles, Rust PE runtime and scripts
         run: |
           sudo bash scripts/validate-live-config.sh --check-packages --check-live-build
