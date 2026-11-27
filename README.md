@@ -4,7 +4,7 @@
 
 O **Aceris OS** é um projeto comunitário independente em desenvolvimento. Seu objetivo é oferecer uma experiência Linux acessível, eficiente e bem integrada para uso diário, criação de software e jogos.
 
-![Ícone Aceris OS com mascote pinguim e acerola](https://raw.githubusercontent.com/CarlosCosta07-s/Aceris-OS/main/assets/branding/aceris-os.svg?v=2)
+![Aceris OS — Liberdade para criar, jogar e evoluir](https://raw.githubusercontent.com/CarlosCosta07-s/Aceris-OS/main/assets/branding/aceris-os-banner.svg?v=3)
 
 A primeira edição terá como alvo computadores **x86-64**. O Acer Aspire 3 com 8 GB de RAM será uma das máquinas de referência, mas a compatibilidade ainda precisa ser validada na prática.
 
@@ -43,12 +43,13 @@ O Aceris OS não pretende manter um kernel próprio nesta fase. A escolha final 
 
 ## Identidade visual
 
-O ícone do Aceris OS combina um mascote pinguim inspirado na identidade visual do Linux com a acerola vermelha e a folha verde que identificam o emulador Aceris. O fundo indigo e os detalhes orbitais em ciano e violeta dão ao sistema uma identidade própria.
+O símbolo do Aceris OS usa um monograma **A** de linguagem tecnológica, com uma silhueta de controle integrada ao espaço interno. O traço verde em movimento remete à folha do ícone original do emulador; o vermelho, o violeta e o fundo roxo preservam a família visual Aceris.
 
 A arte é descrita em Rust e exportada como SVG vetorial autossuficiente:
 
 - Gerador: [tools/branding](tools/branding/)
-- Asset: [assets/branding/aceris-os.svg](assets/branding/aceris-os.svg)
+- Ícone vetorial: [assets/branding/aceris-os.svg](assets/branding/aceris-os.svg)
+- Banner da página: [assets/branding/aceris-os-banner.svg](assets/branding/aceris-os-banner.svg)
 - Guia da marca: [docs/BRAND_IDENTITY.md](docs/BRAND_IDENTITY.md)
 
 ## Hardware e drivers
