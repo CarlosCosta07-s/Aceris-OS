@@ -42,7 +42,7 @@ O firmware permanece vindo dos repositórios Ubuntu, com origem e licenças pró
 - `aceris-drivers`: comando instalado em `/usr/bin` para diagnosticar e instalar o driver NVIDIA recomendado com confirmação.
 - `tools/aceris-pe/`: código Rust do Aceris PE Runtime.
 
-O ícone, o relatório de hardware, o instalador de perfis e o binário `aceris-exe` são copiados/compilados a partir das fontes do repositório durante a construção. Os arquivos de perfil são colocados em `/usr/share/aceris-os/profiles/features`.
+O ícone, o relatório de hardware, o instalador de perfis e o binário `aceris-exe` são copiados/compilados a partir das fontes do repositório durante a construção. Os arquivos de perfil são colocados em `/usr/share/aceris-os/profiles/features`. Depois do boot, use `aceris-features printing` para adicionar impressão, `aceris-features windows-compat` para Wine e `aceris-drivers status` para diagnóstico de drivers.
 
 ## Preparar o host
 
