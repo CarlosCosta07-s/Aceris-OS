@@ -10,9 +10,7 @@
 //! filters, or raster assets are needed.
 
 use std::{
-    env,
-    fs,
-    io,
+    env, fs, io,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -191,7 +189,9 @@ mod tests {
         assert!(ICON_SVG.contains("<desc id=\"description\">"));
         assert!(!ICON_SVG.contains("<script"));
         assert!(!ICON_SVG.contains("<image"));
-        assert!(!ICON_SVG.contains("http://") || ICON_SVG.contains("xmlns="));
+        assert!(!ICON_SVG.contains("xlink:href"));
+        assert!(!ICON_SVG.contains("href="http://"));
+        assert!(!ICON_SVG.contains("href="https://"));
     }
 
     #[test]
