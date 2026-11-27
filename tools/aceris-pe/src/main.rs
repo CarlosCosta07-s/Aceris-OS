@@ -124,10 +124,8 @@ fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, String> {
 
 #[derive(Debug, Clone, Copy)]
 struct PeSection {
-    virtual_size: u32,
     virtual_address: u32,
     raw_size: u32,
-    raw_pointer: u32,
     characteristics: u32,
 }
 
@@ -389,10 +387,8 @@ fn parse_pe_reader<R: Read + Seek>(
         }
 
         sections.push(PeSection {
-            virtual_size,
             virtual_address,
             raw_size,
-            raw_pointer,
             characteristics: section_characteristics,
         });
     }
@@ -433,6 +429,7 @@ fn parse_pe_reader<R: Read + Seek>(
     })
 }
 
+#[cfg(test)]
 fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
     let mut cursor = Cursor::new(bytes);
     parse_pe_reader(&mut cursor, bytes.len() as u64)
@@ -804,7 +801,7 @@ mod tests {
     fn rejects_section_raw_data_outside_the_file() {
         let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
         let section = 0x80 + 4 + 20 + 0x00f0;
-        data[section + 16..section + 20].copy_from_slice(&0xffff_ffff_u32.to_le_bytes());
+        data[section + 20..section + 24].copy_from_slice(&0x0010_0000_u32.to_le_bytes());
         assert!(parse_pe(&data).unwrap_err().contains("raw-data range"));
     }
 
@@ -826,7 +823,9 @@ mod tests {
         let section_table = coff + 20 + optional_size;
         let second = section_table + 40;
         data[coff + 2..coff + 4].copy_from_slice(&2_u16.to_le_bytes());
-        data[second..second + 40].copy_from_slice(&data[section_table..section_table + 40].to_vec());
+        let first_section = data[section_table..section_table + 40].to_vec();
+        data.resize(0x600, 0);
+        data[second..second + 40].copy_from_slice(&first_section);
         data[second + 20..second + 24].copy_from_slice(&0x0400_u32.to_le_bytes());
         assert!(parse_pe(&data).unwrap_err().contains("overlaps another virtual section"));
     }
