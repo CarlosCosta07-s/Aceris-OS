@@ -6,8 +6,8 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 
 - [x] Definir Ubuntu 26.04.1 LTS como base inicial.
 - [x] Definir o alvo inicial amd64 / x86-64.
-- [x] Criar a identidade vetorial Aceris OS com fonte Rust e teste de sincronização do SVG.
-- [x] Documentar a direção visual e integração futura no tema hicolor.
+- [x] Criar o ícone monograma Aceris OS e o banner vetorial da página com fonte Rust compartilhada e testes de sincronização.
+- [x] Documentar a direção visual do monograma e a integração futura no tema hicolor.
 - [x] Documentar estratégia inicial de drivers e compatibilidade Aspire 3.
 - [x] Criar script de relatório de hardware sem coleta intencional de serial, UUID ou MAC.
 - [ ] Registrar o modelo completo do Acer Aspire 3 de referência.
@@ -35,8 +35,8 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 
 ## Fase 2 — Aceris OS Alpha
 
-- [ ] Integrar o ícone em hicolor/scalable/apps e validar menus e gerenciadores de arquivos.
-- [ ] Gerar fallback PNG caso necessário para ambientes sem suporte SVG.
+- [ ] Integrar o novo monograma em hicolor/scalable/apps e validar menus e gerenciadores de arquivos.
+- [ ] Gerar fallback PNG e tamanhos de ícone se necessário para ambientes sem suporte SVG.
 - [ ] Aplicar identidade visual própria sem reutilizar marcas de terceiros indevidamente.
 - [ ] Configurar idioma, teclado, fuso horário e acessibilidade.
 - [ ] Definir seleção de aplicativos padrão.
