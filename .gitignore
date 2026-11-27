@@ -1,0 +1,6 @@
+# Rust build output
+target/
+
+# Live image build tree and artifacts
+/.build/
+/dist/

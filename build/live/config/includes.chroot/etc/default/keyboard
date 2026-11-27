@@ -1,0 +1,7 @@
+# Aceris OS default keyboard: Brazilian ABNT2, the layout used by Acer Aspire 3 models sold in Brazil.
+# Change with: sudo dpkg-reconfigure keyboard-configuration
+XKBMODEL="abnt2"
+XKBLAYOUT="br"
+XKBVARIANT=""
+XKBOPTIONS=""
+BACKSPACE="guess"

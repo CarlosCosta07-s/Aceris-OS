@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Welcome to Aceris OS
+Name[pt_BR]=Boas-vindas do Aceris OS
+Comment=First steps, driver diagnostics and optional feature profiles
+Comment[pt_BR]=Primeiros passos, diagnóstico de drivers e recursos opcionais
+TryExec=aceris-welcome
+Exec=aceris-welcome
+Icon=aceris-os
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true

@@ -69,7 +69,7 @@ for device in /sys/bus/pci/devices/*; do
       "$(basename "$device")" \
       "$(<"$device/vendor")" \
       "$(<"$device/device")" \
-      "$(<"$device/class" 2>/dev/null || echo unknown)"
+      "$(cat "$device/class" 2>/dev/null || echo unknown)"
   fi
 done
 [[ "$found_unbound" == true ]] || echo "All enumerated PCI functions have a driver bound or are not driver-managed."

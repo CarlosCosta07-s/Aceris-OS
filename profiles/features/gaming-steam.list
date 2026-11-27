@@ -1,0 +1,5 @@
+# Steam client from Ubuntu multiverse. The Steam license is shown interactively before install.
+# The Steam runtime is 32-bit; the installer enables the i386 architecture first.
+steam-installer
+mesa-vulkan-drivers:i386
+libgl1-mesa-dri:i386

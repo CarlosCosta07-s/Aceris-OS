@@ -18,6 +18,8 @@ A primeira imagem é um **Live desktop de desenvolvimento**, destinado a iniciar
 - Ferramentas de inventário PCI/USB, armazenamento, Secure Boot e firmware.
 - `network-manager`, `bluez`, microcode Intel/AMD e `power-profiles-daemon`.
 - Binário Rust `aceris-exe`, compilado na etapa de build.
+- Português do Brasil como idioma padrão (`pt_BR.UTF-8`), inglês disponível, teclado ABNT2 (`br`/`abnt2`) e fuso `America/Sao_Paulo`.
+- Tela de boas-vindas `aceris-welcome` (zenity), aberta no login até ser dispensada.
 
 O Xubuntu 26.04 é um flavor oficial do Ubuntu, com Xfce 4.20. O flavor publica três anos de suporte; a base Ubuntu 26.04 LTS tem manutenção padrão de cinco anos. O Aceris OS é independente e deverá manter/validar os componentes específicos que distribuir além dos prazos do upstream. A primeira imagem usa o flavor apenas como origem dos pacotes desktop, sem se declarar Xubuntu.
 
@@ -38,12 +40,28 @@ O firmware permanece vindo dos repositórios Ubuntu, com origem e licenças pró
 - `scripts/validate-live-config.sh`: valida manifesto, perfis opcionais, testes Rust e configuração live-build.
 - `scripts/aceris-drivers.sh`: diagnóstico de drivers e instalação NVIDIA após confirmação.
 - `aceris-drivers.desktop`: atalho de diagnóstico disponível no menu de aplicativos Xfce.
+- `build/live/config/hooks/normal/0900-aceris-locale.hook.chroot`: gera os locales pt_BR/en_US e define idioma e fuso dentro do chroot.
+- `build/live/config/includes.chroot/etc/default/{locale,keyboard}`: idioma e teclado padrão.
+- `scripts/aceris-welcome.sh`: tela de boas-vindas instalada como `/usr/bin/aceris-welcome`, com atalho no menu e autostart em `/etc/xdg/autostart`.
 - `profiles/features/`: conjuntos opcionais de pacotes para hardware/periféricos e compatibilidade Windows.
 - `aceris-features`: comando instalado em `/usr/bin` para adicionar um perfil opcional.
 - `aceris-drivers`: comando instalado em `/usr/bin` para diagnosticar e instalar o driver NVIDIA recomendado com confirmação.
 - `tools/aceris-pe/`: código Rust do Aceris PE Runtime.
 
 O ícone, o relatório de hardware, o instalador de perfis e o binário `aceris-exe` são copiados/compilados a partir das fontes do repositório durante a construção. Os arquivos de perfil são colocados em `/usr/share/aceris-os/profiles/features`. Depois do boot, use `aceris-features printing` para adicionar impressão, `aceris-features windows-compat` para Wine e `aceris-drivers status` para diagnóstico de drivers.
+
+### Perfis opcionais
+
+| Perfil | Conteúdo | Observação |
+| --- | --- | --- |
+| `development` | build-essential, Git, CMake, Ninja, pkg-config, GDB, Rust (rustc/cargo), python3-venv | Sem IDEs, SDKs Android ou toolchains pesadas |
+| `gaming` | GameMode, MangoHud, vulkan-tools, Mesa Vulkan | Funciona com o driver de vídeo já em uso |
+| `gaming-steam` | steam-installer, Mesa Vulkan/DRI 32 bits | Ativa i386; a licença Steam é exibida e precisa ser aceita pelo usuário |
+| `windows-compat` | Wine, wine-binfmt, winetricks | Programas Windows 64 bits |
+| `windows-compat-32bit` | wine32:i386 | Ativa i386 |
+| `printing`, `scanning`, `bluetooth`, `media-acceleration`, `intel-thermal` | Periféricos e hardware | Ver arquivos em `profiles/features/` |
+
+Pacotes 32 bits são declarados explicitamente com o sufixo `:i386`; o instalador ativa a arquitetura i386 apenas quando o perfil escolhido precisa dela. `aceris-features --list` mostra os perfis revisados e `ACERIS_DRY_RUN=1 aceris-features <perfil>` mostra os pacotes sem instalar nada. O validador garante que a allowlist do instalador, os arquivos de perfil e as opções da tela de boas-vindas permaneçam sincronizados.
 
 ## Preparar o host
 

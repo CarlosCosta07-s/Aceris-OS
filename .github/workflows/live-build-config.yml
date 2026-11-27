@@ -10,6 +10,14 @@ on:
       - "tools/aceris-pe/**"
       - "profiles/features/**"
       - ".github/workflows/live-build-config.yml"
+  pull_request:
+    paths:
+      - "build/live/**"
+      - "scripts/**"
+      - "tools/collect-hardware-report.sh"
+      - "tools/aceris-pe/**"
+      - "profiles/features/**"
+      - ".github/workflows/live-build-config.yml"
   workflow_dispatch:
 
 permissions:
@@ -35,7 +43,8 @@ jobs:
             grub-efi-amd64-bin \
             mtools \
             dosfstools \
-            rsync
+            rsync \
+            shellcheck
 
       - name: Install Rust toolchain
         run: sudo apt-get install -y --no-install-recommends cargo rustc rustfmt

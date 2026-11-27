@@ -4,6 +4,16 @@ xfce4-terminal
 casper
 linux-generic
 
+# Brazilian Portuguese as the primary language, English kept available.
+locales
+language-pack-pt
+language-pack-gnome-pt
+language-pack-en
+hunspell-pt-br
+
+# Native dialogs used by Aceris OS graphical helpers (welcome screen).
+zenity
+
 # Broad hardware firmware for the diverse Acer Aspire 3 family.
 linux-firmware
 firmware-sof-signed

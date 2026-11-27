@@ -40,3 +40,6 @@ jobs:
 
       - name: Run Clippy
         run: cargo clippy --manifest-path tools/aceris-pe/Cargo.toml --all-targets --locked -- -D warnings
+
+      - name: Build release launcher
+        run: cargo build --manifest-path tools/aceris-pe/Cargo.toml --release --locked

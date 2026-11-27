@@ -22,5 +22,5 @@ lb config noauto \
   --iso-application "Aceris OS Live" \
   --iso-publisher "Aceris OS Project" \
   --iso-volume "ACERIS_OS_0_1" \
-  --bootappend-live "boot=casper quiet splash" \
+  --bootappend-live "boot=casper locale=pt_BR.UTF-8 keyboard-configuration/layoutcode=br keyboard-configuration/modelcode=abnt2 quiet splash" \
   "$@"

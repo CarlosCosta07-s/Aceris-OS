@@ -42,9 +42,11 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [ ] Integrar o novo monograma em hicolor/scalable/apps e validar menus e gerenciadores de arquivos.
 - [ ] Gerar fallback PNG e tamanhos de ícone se necessário para ambientes sem suporte SVG.
 - [ ] Aplicar identidade visual própria sem reutilizar marcas de terceiros indevidamente.
-- [ ] Configurar idioma, teclado, fuso horário e acessibilidade.
+- [x] Configurar idioma (pt_BR.UTF-8 com inglês disponível), teclado ABNT2 e fuso America/Sao_Paulo na imagem Live.
+- [ ] Configurar e validar opções de acessibilidade.
 - [ ] Definir seleção de aplicativos padrão.
-- [ ] Criar uma experiência inicial de boas-vindas e configuração.
+- [x] Criar a tela de boas-vindas `aceris-welcome` (Xfce, autostart até ser dispensada) com diagnóstico, relatório e perfis opcionais.
+- [ ] Validar a tela de boas-vindas em sessão Live real.
 - [ ] Documentar instalação, atualização, recuperação e solução de problemas.
 
 **Critério de saída:** edição Alpha instalável em máquina de teste, com instalação e atualização repetíveis.
@@ -64,8 +66,7 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Validar a tabela de seções PE, contagem, alinhamentos, intervalos brutos/virtuais, SizeOfHeaders, SizeOfImage, ponto de entrada e localização file-backed dos diretórios de dados.
 - [x] Tratar o diretório de certificado como offset de arquivo, não como RVA, e adicionar regressões de limites/overlap.
 - [x] Implementar conversão RVA→offset de arquivo para cabeçalhos e seções file-backed, com rejeição de intervalos não respaldados.
-- [ ] Executar e validar no CI os testes do parser PE com as novas regressões.
-- [ ] Implementar validação da tabela de seções, alinhamentos, diretórios de dados e mapeamento RVA/offset.
+- [x] Executar os testes do parser PE com as novas regressões (14 testes, fmt e Clippy) e unificar os workflows duplicados do PE Runtime.
 - [ ] Implementar mapeamento seguro de PE32+ x86-64, proteções de páginas e relocations suportadas.
 - [ ] Resolver imports por uma lista controlada de bibliotecas Win32 implementadas pelo Aceris.
 - [ ] Criar runtime mínimo de console x86-64 sem Wine, com processos, arquivos, memória, threads e sincronização.
@@ -77,8 +78,9 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [ ] Criar um mecanismo de diagnóstico antes de qualquer recomendação de driver.
 - [ ] Implementar fluxo NVIDIA opcional usando ubuntu-drivers e pacotes assinados do Ubuntu.
 - [ ] Não instalar drivers externos/DKMS sem revisão de licença, manutenção e Secure Boot.
-- [ ] Criar um perfil de desenvolvimento com ferramentas selecionáveis.
-- [ ] Criar um perfil de jogos com Steam/Proton e componentes opcionais.
+- [x] Criar o perfil `development` (C/C++, Rust, Python, Git, GDB), sem IDEs ou SDKs pesados.
+- [x] Criar os perfis `gaming` (GameMode, MangoHud, Vulkan) e `gaming-steam` (Steam do multiverse, licença exibida ao usuário, i386 ativado automaticamente).
+- [ ] Validar Steam/Proton em hardware real.
 - [ ] Avaliar Vulkan e Mesa conforme a GPU detectada.
 - [ ] Evitar instalar IDEs, SDKs e ferramentas pesadas por padrão.
 - [ ] Medir o consumo de recursos de cada perfil.

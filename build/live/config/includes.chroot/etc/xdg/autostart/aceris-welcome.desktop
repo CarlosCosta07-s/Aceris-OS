@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Welcome to Aceris OS
+Name[pt_BR]=Boas-vindas do Aceris OS
+Comment=Show the Aceris OS welcome screen until the user dismisses it
+Comment[pt_BR]=Mostra as boas-vindas do Aceris OS até o usuário dispensar
+TryExec=aceris-welcome
+Exec=aceris-welcome --autostart
+Icon=aceris-os
+Terminal=false
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

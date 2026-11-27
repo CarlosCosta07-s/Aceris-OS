@@ -1,0 +1,10 @@
+# Lean native development toolchain: C/C++, Rust and Python. No IDEs or SDKs by default.
+build-essential
+git
+cmake
+ninja-build
+pkg-config
+gdb
+rustc
+cargo
+python3-venv

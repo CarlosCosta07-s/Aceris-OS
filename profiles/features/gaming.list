@@ -1,0 +1,8 @@
+# Native Linux gaming helpers that work with any GPU driver already in use.
+# Feral GameMode: temporary CPU/IO tuning while a game runs.
+gamemode
+# In-game performance overlay for FPS, temperatures and frame timing.
+mangohud
+# Vulkan loader diagnostics and Mesa Vulkan drivers for Intel/AMD GPUs.
+vulkan-tools
+mesa-vulkan-drivers
