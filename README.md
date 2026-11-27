@@ -56,6 +56,16 @@ A arte é descrita em Rust e exportada como SVG vetorial autossuficiente:
 - Banner da página: [assets/branding/aceris-os-banner.svg](assets/branding/aceris-os-banner.svg)
 - Guia da marca: [docs/BRAND_IDENTITY.md](docs/BRAND_IDENTITY.md)
 
+## Migração de hardware e drivers
+
+A estratégia de compatibilidade com componentes Linux está em [docs/HARDWARE_SUPPORT.md](docs/HARDWARE_SUPPORT.md). O sistema-base inclui kernel Ubuntu, firmware amplo, microcode Intel/AMD, NetworkManager, BlueZ, gerenciamento de energia e descoberta de drivers NVIDIA. Perfis opcionais cobrem Bluetooth gráfico, impressoras, scanners, aceleração de mídia e gerenciamento térmico específico de Intel.
+
+O relatório de inventário ajuda a identificar hardware por IDs PCI/USB e drivers vinculados. Não instalamos drivers Windows `.inf`/`.sys`: eles não são módulos Linux e não podem ser simplesmente copiados para o Aceris OS.
+
+## Execução de programas Windows
+
+Começamos o [Aceris PE Runtime](docs/WINDOWS_EXECUTION.md), uma ferramenta Rust chamada `aceris-exe` que inspeciona executáveis PE e pode solicitar sua execução sem conversão do arquivo original. O backend inicial será Wine + `wine-binfmt`, instalável pelo perfil opcional `windows-compat`. Isso permite integração transparente, mas **não é execução nativa pela ABI do Linux nem uma implementação própria das APIs Windows**. A construção de um runtime Win32 próprio é um objetivo de longo prazo.
+
 ## Hardware e drivers
 
 A estratégia de compatibilidade é documentada em [docs/DRIVER_SUPPORT.md](docs/DRIVER_SUPPORT.md), com uma matriz específica para a família Aspire 3 em [docs/ASPIRE_3_COMPATIBILITY.md](docs/ASPIRE_3_COMPATIBILITY.md).
@@ -96,6 +106,8 @@ Pacotes, firmwares, drivers, temas e outros componentes de terceiros mantêm sua
 - [x] Identidade vetorial do sistema criada por gerador Rust.
 - [x] Estratégia inicial de drivers e matriz de compatibilidade documentadas.
 - [x] Script de inventário de hardware criado.
+- [x] Perfis opcionais de impressoras, scanners, Bluetooth, vídeo e compatibilidade Windows.
+- [x] Primeira ferramenta Rust para inspecionar PE e abrir executáveis Windows originais via Wine.
 - [x] Manifesto inicial de pacotes e configuração `live-build` para o protótipo Live.
 - [x] Scripts de preparação, configuração e validação do ambiente de build.
 - [x] Workflow manual do GitHub Actions para gerar e publicar o artefato ISO como workflow artifact.
