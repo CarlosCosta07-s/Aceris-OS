@@ -102,7 +102,9 @@ struct PeInfo {
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, String> {
-    let end = offset.checked_add(2).ok_or_else(|| "offset overflow".to_owned())?;
+    let end = offset
+        .checked_add(2)
+        .ok_or_else(|| "offset overflow".to_owned())?;
     let pair = bytes
         .get(offset..end)
         .ok_or_else(|| format!("truncated PE file at offset 0x{offset:x}"))?;
@@ -110,7 +112,9 @@ fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, String> {
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, String> {
-    let end = offset.checked_add(4).ok_or_else(|| "offset overflow".to_owned())?;
+    let end = offset
+        .checked_add(4)
+        .ok_or_else(|| "offset overflow".to_owned())?;
     let quad = bytes
         .get(offset..end)
         .ok_or_else(|| format!("truncated PE file at offset 0x{offset:x}"))?;
@@ -124,7 +128,9 @@ fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
 
     let pe_offset = usize::try_from(read_u32(bytes, 0x3c)?)
         .map_err(|_| "invalid PE header offset".to_owned())?;
-    let signature_end = pe_offset.checked_add(4).ok_or_else(|| "PE offset overflow".to_owned())?;
+    let signature_end = pe_offset
+        .checked_add(4)
+        .ok_or_else(|| "PE offset overflow".to_owned())?;
     let signature = bytes
         .get(pe_offset..signature_end)
         .ok_or_else(|| "truncated file before PE signature".to_owned())?;
@@ -138,7 +144,9 @@ fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
     let sections = read_u16(bytes, coff + 2)?;
     let optional_size = usize::from(read_u16(bytes, coff + 16)?);
     let characteristics = read_u16(bytes, coff + 18)?;
-    let optional = coff.checked_add(20).ok_or_else(|| "optional header offset overflow".to_owned())?;
+    let optional = coff
+        .checked_add(20)
+        .ok_or_else(|| "optional header offset overflow".to_owned())?;
     let optional_end = optional
         .checked_add(optional_size)
         .ok_or_else(|| "optional header size overflow".to_owned())?;
@@ -150,7 +158,11 @@ fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
     let format = match read_u16(bytes, optional)? {
         0x010b => PeFormat::Pe32,
         0x020b => PeFormat::Pe32Plus,
-        magic => return Err(format!("unsupported PE optional-header magic: 0x{magic:04x}")),
+        magic => {
+            return Err(format!(
+                "unsupported PE optional-header magic: 0x{magic:04x}"
+            ));
+        }
     };
 
     let subsystem = Subsystem::from_raw(read_u16(bytes, optional + 68)?);
@@ -165,8 +177,8 @@ fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
 }
 
 fn inspect_path(path: &Path) -> Result<PeInfo, String> {
-    let bytes = fs::read(path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let bytes =
+        fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
     parse_pe(&bytes)
 }
 
@@ -197,7 +209,10 @@ fn run_pe(path: &Path, arguments: &[OsString]) -> Result<ExitCode, String> {
         return Err("this file is a DLL, not a directly launchable EXE".to_owned());
     }
 
-    if !matches!(info.subsystem, Subsystem::WindowsGui | Subsystem::WindowsConsole) {
+    if !matches!(
+        info.subsystem,
+        Subsystem::WindowsGui | Subsystem::WindowsConsole
+    ) {
         return Err(format!(
             "refusing to launch subsystem {}; kernel drivers, EFI programs and native images are not Windows desktop applications",
             info.subsystem.label()
@@ -239,7 +254,9 @@ fn run_pe(path: &Path, arguments: &[OsString]) -> Result<ExitCode, String> {
         .status()
         .map_err(|error| format!("failed to start Wine: {error}"))?;
 
-    Ok(ExitCode::from(status.code().unwrap_or(1).clamp(0, 255) as u8))
+    Ok(ExitCode::from(
+        status.code().unwrap_or(1).clamp(0, 255) as u8
+    ))
 }
 
 fn print_usage() {
@@ -368,7 +385,11 @@ mod tests {
     fn rejects_invalid_pe_signature() {
         let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
         data[0x80] = b'X';
-        assert!(parse_pe(&data).unwrap_err().contains("invalid PE signature"));
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("invalid PE signature")
+        );
     }
 
     #[test]
