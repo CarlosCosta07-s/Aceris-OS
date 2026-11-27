@@ -60,7 +60,7 @@ A arte é descrita em Rust e exportada como SVG vetorial autossuficiente:
 
 A estratégia de compatibilidade com componentes Linux está em [docs/HARDWARE_SUPPORT.md](docs/HARDWARE_SUPPORT.md). O sistema-base inclui kernel Ubuntu, firmware amplo, microcode Intel/AMD, NetworkManager, BlueZ, gerenciamento de energia e descoberta de drivers NVIDIA. Perfis opcionais cobrem a interface Bluetooth, impressoras, scanners, aceleração de mídia e gerenciamento térmico específico de Intel. O comando `aceris-drivers status` ajuda a identificar componentes sem driver vinculado; `sudo aceris-drivers install-nvidia` mostra a recomendação do Ubuntu e só instala após confirmação.
 
-O relatório de inventário ajuda a identificar hardware por IDs PCI/USB e drivers vinculados. Não instalamos drivers Windows `.inf`/`.sys`: eles não são módulos Linux e não podem ser simplesmente copiados para o Aceris OS.
+O relatório de inventário ajuda a identificar hardware por IDs PCI/USB e drivers vinculados. O comando `aceris-drivers status` mostra funções PCI sem driver, conectividade, alertas de firmware e VA-API quando disponível. Não instalamos drivers Windows `.inf`/`.sys`: eles não são módulos Linux e não podem ser simplesmente copiados para o Aceris OS.
 
 ## Execução de programas Windows
 
