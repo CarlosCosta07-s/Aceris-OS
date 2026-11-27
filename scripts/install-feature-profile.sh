@@ -49,7 +49,7 @@ mapfile -t PACKAGES < <(
 )
 
 if [[ "$PROFILE" == "windows-compat-32bit" ]]; then
-  PACKAGES=("wine32:i386")
+  PACKAGES=("wine" "wine32:i386")
 fi
 
 if [[ "${#PACKAGES[@]}" -eq 0 ]]; then
