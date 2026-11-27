@@ -245,7 +245,9 @@ fn validate_directory(
         return Ok(());
     }
 
-    rva_to_file_offset(address, size, file_len, size_of_headers, sections).map(|_| ())
+    rva_to_file_offset(address, size, file_len, size_of_headers, sections)
+        .map(|_| ())
+        .map_err(|error| format!("data directory {index}: {error}"))
 }
 
 fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeInfo, String> {
