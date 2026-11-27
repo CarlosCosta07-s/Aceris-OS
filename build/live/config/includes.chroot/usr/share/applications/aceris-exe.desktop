@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Windows executable (Aceris PE Runtime)
+Name[pt_BR]=Executável Windows (Aceris PE Runtime)
+Comment=Inspect and launch Windows PE applications through the configured compatibility runtime
+Comment[pt_BR]=Inspeciona e abre programas Windows PE pelo runtime de compatibilidade configurado
+TryExec=aceris-exe
+Exec=aceris-exe run %f
+Icon=application-x-ms-dos-executable
+Terminal=false
+Categories=System;Utility;
+MimeType=application/vnd.microsoft.portable-executable;application/x-ms-dos-executable;
+StartupNotify=true
