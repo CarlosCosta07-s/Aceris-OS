@@ -1,0 +1,26 @@
+# Minimal desktop and Live boot environment.
+xubuntu-desktop-minimal
+casper
+linux-generic
+
+# Broad hardware firmware for the diverse Acer Aspire 3 family.
+linux-firmware
+firmware-sof-signed
+
+# Ubuntu-supported graphics and optional driver discovery.
+ubuntu-drivers-common
+mesa-vulkan-drivers
+vulkan-tools
+
+# UEFI Secure Boot chain and hardware diagnostics.
+grub-efi-amd64-signed
+shim-signed
+pciutils
+usbutils
+lshw
+dmidecode
+rfkill
+mokutil
+fwupd
+nvme-cli
+smartmontools
