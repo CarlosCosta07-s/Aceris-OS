@@ -44,7 +44,7 @@ Instale somente quando necessário:
 | `bluetooth` | Blueman UI adicional; BlueZ permanece no sistema base |
 | `printing` | CUPS, IPP-over-USB e drivers de impressora comuns |
 | `scanning` | SANE, sane-airscan e Simple Scan |
-| `media-acceleration` | Driver VA-API Intel e Vulkan Mesa |
+| `media-acceleration` | Intel VA-API (Gen8+), driver Gallium Mesa para GPUs AMD/Intel compatíveis, Vulkan Mesa e `vainfo` para diagnóstico |
 | `intel-thermal` | thermald para sistemas Intel compatíveis |
 | `windows-compat` | Wine, wine-binfmt, Winetricks e fontes |
 | `windows-compat-32bit` | Wine 32-bit e arquitetura i386 |
