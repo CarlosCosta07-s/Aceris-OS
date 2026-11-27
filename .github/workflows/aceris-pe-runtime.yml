@@ -1,0 +1,42 @@
+name: Aceris PE Runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/aceris-pe/**"
+      - ".github/workflows/aceris-pe-runtime.yml"
+  pull_request:
+    paths:
+      - "tools/aceris-pe/**"
+      - ".github/workflows/aceris-pe-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aceris-pe-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-validation:
+    name: Rust format, tests and lints
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path tools/aceris-pe/Cargo.toml -- --check
+
+      - name: Run parser and runtime tests
+        run: cargo test --manifest-path tools/aceris-pe/Cargo.toml --locked
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path tools/aceris-pe/Cargo.toml --all-targets --locked -- -D warnings
