@@ -6,12 +6,16 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 
 - [x] Definir Ubuntu 26.04.1 LTS como base inicial.
 - [x] Definir o alvo inicial amd64 / x86-64.
-- [ ] Registrar o modelo completo do Acer Aspire 3.
+- [x] Criar a identidade vetorial Aceris OS com fonte Rust e teste de sincronização do SVG.
+- [x] Documentar a direção visual e integração futura no tema hicolor.
+- [x] Documentar estratégia inicial de drivers e compatibilidade Aspire 3.
+- [x] Criar script de relatório de hardware sem coleta intencional de serial, UUID ou MAC.
+- [ ] Registrar o modelo completo do Acer Aspire 3 de referência.
 - [ ] Identificar processador, GPU, Wi-Fi/Bluetooth, áudio e touchpad.
 - [ ] Identificar tipo, capacidade e saúde do armazenamento.
 - [ ] Confirmar UEFI, Secure Boot e possibilidade de inicialização por USB.
 - [ ] Aprovar o ambiente gráfico após comparação e protótipo.
-- [ ] Registrar decisões de arquitetura e política de suporte.
+- [ ] Registrar decisões finais de arquitetura e política de suporte.
 
 **Critério de saída:** hardware de referência documentado e composição da primeira imagem decidida.
 
@@ -21,7 +25,9 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [ ] Comparar ferramentas de construção de imagens Ubuntu e selecionar uma.
 - [ ] Construir uma imagem Live mínima baseada no Ubuntu 26.04.1 LTS.
 - [ ] Inicializar em UEFI a partir de USB.
-- [ ] Verificar vídeo, rede sem fio, áudio, touchpad, teclado e suspensão.
+- [ ] Executar o relatório de hardware e preencher a matriz do Aspire 3.
+- [ ] Verificar vídeo, rede sem fio, áudio, touchpad, teclado, webcam e suspensão.
+- [ ] Verificar módulos vinculados, firmware carregado e logs relevantes.
 - [ ] Medir memória em repouso, tempo de inicialização e espaço ocupado.
 - [ ] Validar atualização de pacotes e recuperação após uma atualização interrompida.
 
@@ -29,6 +35,8 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 
 ## Fase 2 — Aceris OS Alpha
 
+- [ ] Integrar o ícone em hicolor/scalable/apps e validar menus e gerenciadores de arquivos.
+- [ ] Gerar fallback PNG caso necessário para ambientes sem suporte SVG.
 - [ ] Aplicar identidade visual própria sem reutilizar marcas de terceiros indevidamente.
 - [ ] Configurar idioma, teclado, fuso horário e acessibilidade.
 - [ ] Definir seleção de aplicativos padrão.
@@ -37,15 +45,19 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 
 **Critério de saída:** edição Alpha instalável em máquina de teste, com instalação e atualização repetíveis.
 
-## Fase 3 — Perfis de uso
+## Fase 3 — Drivers e perfis de uso
 
+- [ ] Validar módulos e firmwares para as variantes físicas de Aspire 3 testadas.
+- [ ] Criar um mecanismo de diagnóstico antes de qualquer recomendação de driver.
+- [ ] Implementar fluxo NVIDIA opcional usando ubuntu-drivers e pacotes assinados do Ubuntu.
+- [ ] Não instalar drivers externos/DKMS sem revisão de licença, manutenção e Secure Boot.
 - [ ] Criar um perfil de desenvolvimento com ferramentas selecionáveis.
 - [ ] Criar um perfil de jogos com Steam/Proton e componentes opcionais.
 - [ ] Avaliar Vulkan e Mesa conforme a GPU detectada.
 - [ ] Evitar instalar IDEs, SDKs e ferramentas pesadas por padrão.
 - [ ] Medir o consumo de recursos de cada perfil.
 
-**Critério de saída:** perfis opcionais documentados, sem comprometer a instalação básica.
+**Critério de saída:** perfis opcionais documentados e matriz de drivers validada, sem comprometer a instalação básica.
 
 ## Fase 4 — Qualidade e primeira versão pública
 
@@ -61,7 +73,8 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 ## Regras de qualidade
 
 - Não anunciar suporte a um dispositivo sem teste ou evidência técnica.
-- Não anunciar compatibilidade universal com jogos.
+- Não anunciar compatibilidade universal com jogos ou com toda a família Aspire 3.
 - Não incluir firmware, drivers ou software proprietário sem revisar sua licença e forma de distribuição.
 - Não substituir o kernel upstream por um kernel customizado sem necessidade demonstrada.
+- Não instalar drivers baseados apenas no nome comercial do notebook.
 - Não publicar imagens de instalação enquanto atualizações, integridade e recuperação não tiverem sido testadas.
