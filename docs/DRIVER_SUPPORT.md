@@ -130,5 +130,8 @@ A meta é cobrir o maior conjunto possível de configurações Acer Aspire 3 usa
 - [Ubuntu — instalação oficial de drivers NVIDIA](https://ubuntu.com/desktop/docs/en/latest/how-to/graphics/install-nvidia-drivers/)
 - [Acer Brasil — Aspire A315-34: opções de WLAN, Bluetooth e outros componentes](https://www.acer.com/br-pt/support/product-support/Aspire%20A315-34/)
 - [Acer Brasil — Aspire A315-23G: opções de GPU, WLAN e touchpad](https://www.acer.com/br-pt/support/product-support/A315-23G)
+- [Acer Brasil — Aspire A314-35: opções de WLAN Intel/MediaTek/Realtek, Bluetooth e touchpad](https://www.acer.com/br-pt/support/product-support/Aspire_A314-35/downloads)
+- [Acer Brasil — Aspire A315-42G: plataforma AMD e opções de WLAN](https://www.acer.com/br-pt/support/product-support/Aspire_A315-42G/)
+- [Acer Brasil — Aspire A315-58G: Intel UMA, NVIDIA MX350 e opções de WLAN](https://www.acer.com/br-pt/support/product-support/Aspire_A315-58G)
 
 As páginas de drivers Acer citadas são referências de variação de componentes nas versões Windows; não são instruções para instalar drivers Windows no Linux.
