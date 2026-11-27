@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Aceris OS Hardware Report
+Name[pt_BR]=Diagnóstico de hardware do Aceris OS
+Comment=Inspect hardware IDs, bound drivers and firmware state
+Comment[pt_BR]=Inspeciona IDs de hardware, drivers vinculados e firmware
+Exec=xfce4-terminal --hold --execute /usr/lib/aceris-os/collect-hardware-report.sh
+Icon=aceris-os
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
