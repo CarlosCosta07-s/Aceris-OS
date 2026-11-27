@@ -1,0 +1,5 @@
+# Windows PE user-mode compatibility. Files remain PE; Wine provides API compatibility.
+wine
+wine-binfmt
+winetricks
+fonts-wine
