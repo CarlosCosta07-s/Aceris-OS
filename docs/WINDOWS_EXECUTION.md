@@ -23,7 +23,7 @@ O runtime recusa DLLs, drivers de kernel Windows e binários EFI. Eles não são
 A compatibilidade é opcional para evitar aumentar desnecessariamente a imagem base:
 
 ```bash
-sudo bash scripts/install-feature-profile.sh windows-compat
+aceris-features windows-compat
 ```
 
 Esse perfil instala Wine, `wine-binfmt`, fontes e Winetricks. Ao abrir um EXE pelo gerenciador de arquivos, o sistema chama `aceris-exe`, que verifica o arquivo e solicita a execução via Wine.
@@ -31,10 +31,14 @@ Esse perfil instala Wine, `wine-binfmt`, fontes e Winetricks. Ao abrir um EXE pe
 Para aplicativos antigos de 32 bits, há um perfil separado:
 
 ```bash
-sudo bash scripts/install-feature-profile.sh windows-compat-32bit
+aceris-features windows-compat-32bit
 ```
 
-Esse perfil habilita a arquitetura i386 do APT e instala o loader Wine de 32 bits.
+Esse perfil habilita a arquitetura i386 do APT e instala o loader Wine de 32 bits. A ferramenta `aceris-exe` continua entregando o PE original ao Wine, sem converter ou regravar o arquivo.
+
+## Integração no desktop
+
+Os tipos MIME PE são associados ao arquivo `aceris-exe.desktop`, que chama `aceris-exe run %f`. O binário é inspecionado antes de o backend ser iniciado. A associação só terá efeito quando o perfil `windows-compat` estiver instalado e o comando `aceris-exe` puder localizar Wine.
 
 ## Limitações esperadas
 
