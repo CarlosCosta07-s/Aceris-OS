@@ -55,6 +55,12 @@ Os perfis são instalados com:
 sudo bash scripts/install-feature-profile.sh printing
 ```
 
+## Diagnóstico e NVIDIA
+
+O comando `aceris-drivers status` apresenta drivers vinculados, funções PCI sem driver, estado da rede, avisos de firmware e a recomendação NVIDIA do Ubuntu. Ele é somente diagnóstico.
+
+Para instalar o driver NVIDIA recomendado, execute `sudo aceris-drivers install-nvidia`. O comando confirma a presença de GPU NVIDIA e pede aprovação explícita antes de chamar `ubuntu-drivers install`. Não altera Secure Boot automaticamente; siga as instruções MOK do Ubuntu se forem apresentadas.
+
 ## NVIDIA
 
 Não instalar um driver NVIDIA sem verificar a GPU e a recomendação do Ubuntu. O procedimento suportado usa:
