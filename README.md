@@ -99,10 +99,10 @@ Pacotes, firmwares, drivers, temas e outros componentes de terceiros mantêm sua
 - [x] Manifesto inicial de pacotes e configuração `live-build` para o protótipo Live.
 - [x] Scripts de preparação, configuração e validação do ambiente de build.
 - [x] Workflow manual do GitHub Actions para gerar e publicar o artefato ISO como workflow artifact.
-- [ ] Gerar e validar a primeira ISO Live em VM UEFI.
-- [ ] Inventário completo do hardware de referência.
-- [ ] Validar o ambiente Xfce no hardware real.
-- [ ] Testar a primeira ISO Live em VM UEFI e em variantes físicas Aspire 3.
+- [ ] Gerar a primeira ISO Live pelo workflow manual.
+- [ ] Validar boot UEFI e sessão desktop em uma VM, sem escrita no disco.
+- [ ] Inventariar o hardware real do Aspire 3 e preencher a matriz de compatibilidade.
+- [ ] Testar Wi-Fi, gráficos, áudio, Bluetooth, touchpad, webcam, brilho e suspensão em hardware físico.
 - [ ] Desenvolver e validar um instalador em fase posterior.
 
 **Aceris OS está em desenvolvimento.** A prioridade é construir uma base pequena, verificável e sustentável antes de adicionar personalizações e aplicativos próprios.
