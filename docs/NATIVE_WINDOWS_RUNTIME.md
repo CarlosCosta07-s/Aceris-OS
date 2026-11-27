@@ -1,0 +1,107 @@
+# Execução nativa de PE/Win32 no Aceris OS
+
+## Estado e objetivo
+
+O Aceris OS tem um primeiro inspetor PE escrito em Rust e um backend opcional baseado em Wine. **Ainda não existe um loader PE próprio nem uma implementação Aceris da ABI Win32.** Este documento define o caminho para executar programas Windows x86/x86-64 sem converter ou regravar os arquivos.
+
+O primeiro alvo será **x86-64 em hardware x86-64**. Nesse cenário, o código de máquina do PE poderá ser executado diretamente pela CPU. O trabalho do Aceris será carregar a imagem e implementar, em espaço de usuário, os serviços e APIs Windows que o programa importar. Isso não significa executar o kernel Windows: drivers `.sys`, serviços que dependam do kernel Windows e programas que exijam componentes ausentes continuarão fora do escopo inicial.
+
+### O que “nativo” significa neste projeto
+
+- Preservar o arquivo PE original: sem recompilação, conversão para ELF ou reescrita do executável.
+- Executar instruções x86-64 diretamente na CPU, sem emulador de CPU na primeira plataforma.
+- Não depender de Wine no backend nativo.
+- Implementar as partes necessárias do carregador e das APIs Win32 em componentes próprios do Aceris OS.
+- Manter Wine como backend opcional de compatibilidade durante o desenvolvimento, claramente identificado e separado do backend nativo.
+
+Um PE original pode ser executado sem conversão e ainda assim depender de uma camada de compatibilidade. Portanto, o comando atual `aceris-exe run`, que encaminha o arquivo ao Wine, **não é o runtime nativo descrito aqui**.
+
+## Arquitetura proposta
+
+### 1. Parser e validador PE
+
+Responsabilidades:
+
+- Validar a assinatura DOS `MZ`, o offset `e_lfanew`, a assinatura PE, o cabeçalho COFF e o cabeçalho opcional.
+- Distinguir PE32 e PE32+ e validar a coerência entre máquina e formato.
+- Ler a tabela de seções e conferir limites, alinhamentos, tamanhos e intervalos do arquivo.
+- Interpretar diretórios de dados usando `NumberOfRvaAndSizes` e `SizeOfOptionalHeader`, nunca assumindo que uma diretiva ou diretório existe.
+- Mapear RVAs para offsets de arquivo de forma verificada, sem confiar em nomes de seção.
+- Rejeitar truncamentos, overflow aritmético, tabelas sobrepostas inválidas e estruturas fora do arquivo.
+
+O inspetor já foi ajustado para buscar apenas os cabeçalhos necessários por leitura posicionada, em vez de carregar o executável inteiro em memória. Essa é uma etapa de robustez, não um loader completo: a tabela de seções, imports, relocations e TLS ainda precisam de validação específica.
+
+### 2. Loader de imagem
+
+O loader deverá:
+
+1. Reservar uma região de memória para `SizeOfImage`, inicialmente sem permissão de execução.
+2. Copiar os cabeçalhos e as seções para seus RVAs, respeitando `VirtualSize`, `SizeOfRawData`, `PointerToRawData` e os alinhamentos.
+3. Inicializar em zero as regiões virtuais sem dados no arquivo.
+4. Aplicar relocations suportadas, começando por `IMAGE_REL_BASED_DIR64` para PE32+ x86-64.
+5. Resolver imports por DLL e nome/ordinal através de bibliotecas de compatibilidade controladas pelo runtime.
+6. Preparar TLS, estado inicial de processo/thread, ambiente e parâmetros de inicialização necessários ao CRT.
+7. Aplicar proteção de páginas por seção e a política W^X: nenhuma página deve permanecer gravável e executável sem necessidade estritamente justificada.
+8. Transferir o controle para o entry point somente depois que todas as validações e dependências obrigatórias tiverem sido concluídas.
+
+Não executar diretamente o entry point de um arquivo apenas porque os cabeçalhos foram aceitos.
+
+### 3. Camada ABI Win32
+
+O runtime deverá fornecer contratos compatíveis em módulos pequenos e testáveis. A ordem inicial será:
+
+- **Base/NT:** tipos, status, handles, objetos, memória virtual, carregador de DLL e serviços de baixo nível necessários à inicialização.
+- **Kernel32 / KernelBase:** arquivos, diretórios, ambiente, processos, threads, relógio, console e sincronização.
+- **Ntdll:** funções de baixo nível usadas por bibliotecas do sistema e pelo runtime C/C++.
+- **Registry:** armazenamento por usuário e uma estrutura de chaves/valores documentada.
+- **User32 / GDI32:** janelas, eventos, teclado, mouse, desenho e fontes; somente depois de a base de console estar estável.
+- **Bibliotecas avançadas:** COM, codecs, áudio, Direct3D e componentes .NET em etapas independentes.
+
+Uma API só será considerada implementada quando possuir testes de comportamento e erros, não apenas uma função com o mesmo nome.
+
+### 4. Integração com Linux
+
+- Usar processos e permissões Linux sem executar aplicações Windows como root.
+- Manter as chamadas Win32 dentro de uma camada de compatibilidade; não expor syscalls Linux como se fossem APIs Windows.
+- Integrar arquivos e diretórios com o sistema de arquivos do usuário, respeitando permissões e diferenças de semântica.
+- Desenvolver primeiro para x86-64. ARM/ARM64 e execução cruzada exigem uma etapa separada, potencialmente com tradução/emulação de instruções.
+- Considerar `binfmt_misc` somente depois de o loader conseguir receber um PE de forma segura e preservar corretamente argumentos, ambiente e descritores.
+
+## Marcos de implementação
+
+| Marco | Entrega | Critério de aceitação |
+| --- | --- | --- |
+| M0 — inspeção | Parser de cabeçalhos com leitura limitada | Fixtures válidas, truncadas e malformadas; consumo de memória independente do tamanho do payload |
+| M1 — validação | PE32+ x86-64, seções e diretórios | Todos os offsets e RVAs validados; rejeição segura de estruturas inválidas |
+| M2 — mapeamento | Imagem em memória, alinhamento e relocations | Testes de mapeamento e relocations sem executar código externo |
+| M3 — console mínimo | Imports controlados, processo, arquivos e console | Pequenos programas de teste compilados para Windows x86-64 passam na suíte definida |
+| M4 — runtime de usuário | Threads, sincronização, memória, registry e DLLs | Testes de conformidade por API, com resultados e limitações publicados |
+| M5 — GUI | User32/GDI32 e integração com o desktop | Aplicações de janela de referência funcionam sem backend Wine |
+| M6 — compatibilidade ampla | Bibliotecas, multimídia e gráficos | Matriz de compatibilidade por aplicação e por recurso |
+
+Os marcos são sequenciais. Não prometer compatibilidade geral de EXE após concluir apenas o parser ou o primeiro programa de console.
+
+## Segurança obrigatória
+
+- Nunca executar executáveis durante `inspect`.
+- Nunca carregar drivers Windows `.sys` no kernel Linux.
+- Não executar aplicações como root nem desativar Secure Boot.
+- Validar cada offset, tamanho, multiplicação e soma antes de acessar arquivos ou memória.
+- Separar páginas graváveis e executáveis e rejeitar permissões inesperadas.
+- Não baixar DLLs, runtimes ou redistribuíveis automaticamente de fontes não verificadas.
+- Exibir aviso antes da primeira execução de um arquivo externo. Wine e um runtime próprio não são, por si só, sandboxes.
+- Planejar isolamento por usuário, limites de recursos e políticas de acesso a arquivos antes de oferecer execução de programas não confiáveis.
+
+## Testes
+
+Os primeiros testes usarão fixtures PE sintéticas e executáveis de demonstração criados para o próprio projeto. Não armazenar ROMs, executáveis proprietários, DLLs de terceiros ou imagens de sistema no repositório.
+
+Cada marco deve incluir testes positivos, entradas truncadas, offsets fora do arquivo, integer overflow, imports ausentes e tentativas de acessar memória fora da imagem. A execução de código deve ser testada em ambiente descartável e sem privilégios elevados.
+
+## Referências técnicas
+
+- [Microsoft — PE Format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format): formato de arquivo, cabeçalhos, seções, diretórios, imports e relocations.
+- [Linux Kernel — binfmt_misc](https://docs.kernel.org/admin-guide/binfmt-misc.html): associação de formatos binários a um interpretador no Linux.
+- [ReactOS — Architecture](https://reactos.org/architecture/): visão arquitetural das famílias de APIs Win32 e de seus componentes.
+
+As referências servem para estudar formatos e contratos públicos. O código do runtime Aceris será implementado no próprio projeto e não copiará código de outros sistemas.
