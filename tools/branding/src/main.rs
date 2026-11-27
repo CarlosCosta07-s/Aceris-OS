@@ -23,7 +23,6 @@ const OUTPUT: &str = "assets/branding/aceris-os.svg";
 /// identity; the orbit and circuit details distinguish the operating system.
 const ICON_SVG: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg"
-     xmlns:xlink="http://www.w3.org/1999/xlink"
      viewBox="0 0 1024 1024"
      width="1024"
      height="1024"
@@ -54,9 +53,6 @@ const ICON_SVG: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
       <stop offset=".88" stop-color="#25C5F4" stop-opacity=".13"/>
       <stop offset="1" stop-color="#8B5CF6" stop-opacity=".28"/>
     </radialGradient>
-    <filter id="soft-glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="16"/>
-    </filter>
   </defs>
 
   <!-- Rounded-square desktop/system tile. -->
@@ -86,7 +82,7 @@ const ICON_SVG: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
   </g>
 
   <!-- Soft ground shadow. -->
-  <ellipse cx="512" cy="820" rx="232" ry=" thirty" fill="#080713" opacity="0.36"/>
+  <ellipse cx="512" cy="820" rx="232" ry="30" fill="#080713" opacity="0.36"/>
 
   <!-- The three-lobed acerola silhouette is the visual link to Aceris. -->
   <g>
