@@ -24,7 +24,7 @@ A primeira edição terá como alvo computadores **x86-64**. O Acer Aspire 3 com
 
 **Decisão aprovada:** Ubuntu 26.04.1 LTS (Resolute Raccoon), arquitetura amd64/x86-64, como base da primeira edição.
 
-O Ubuntu 26.04 LTS recebe manutenção de segurança padrão até maio de 2031. O Aceris OS acompanhará a base Ubuntu e documentará separadamente o suporte dos componentes próprios e adicionais que distribuir.
+O Ubuntu 26.04 LTS recebe manutenção de segurança padrão até abril de 2031. O Aceris OS acompanhará a base Ubuntu e documentará separadamente o suporte dos componentes próprios e adicionais que distribuir.
 
 | Área | Estado |
 | --- | --- |
@@ -37,7 +37,7 @@ O Ubuntu 26.04 LTS recebe manutenção de segurança padrão até maio de 2031. 
 | Drivers NVIDIA | Ferramentas e pacotes oficiais Ubuntu, apenas quando detectados e autorizados |
 | Idioma principal | Português do Brasil |
 | Idioma adicional | Inglês |
-| Construção da ISO | `live-build` em modo Ubuntu — configuração inicial criada e em validação |
+| Construção da ISO | `live-build` em modo Ubuntu — configuração inicial validada por CI |
 
 O Aceris OS não pretende manter um kernel próprio nesta fase. Xfce foi selecionado para o primeiro protótipo Live por meio do metapacote oficial `xubuntu-desktop-minimal`; a composição definitiva do desktop e o instalador ainda dependem de testes.
 
@@ -100,9 +100,8 @@ Pacotes, firmwares, drivers, temas e outros componentes de terceiros mantêm sua
 - [x] Scripts de preparação, configuração e validação do ambiente de build.
 - [ ] Gerar e validar a primeira ISO Live em VM UEFI.
 - [ ] Inventário completo do hardware de referência.
-- [ ] Aprovar o ambiente gráfico após protótipo.
-- [ ] Selecionar e validar a ferramenta de construção da ISO.
-- [ ] Primeiro protótipo Live inicializável.
-- [ ] Primeira ISO instalável e testada.
+- [ ] Validar o ambiente Xfce no hardware real.
+- [ ] Testar a primeira ISO Live em VM UEFI e em variantes físicas Aspire 3.
+- [ ] Desenvolver e validar um instalador em fase posterior.
 
 **Aceris OS está em desenvolvimento.** A prioridade é construir uma base pequena, verificável e sustentável antes de adicionar personalizações e aplicativos próprios.
