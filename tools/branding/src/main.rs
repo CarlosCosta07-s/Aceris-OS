@@ -1,13 +1,13 @@
-//! Generates Aceris OS's primary system icon from a hand-authored SVG source.
+//! Generates Aceris OS branding from one reusable, hand-authored vector mark.
 //!
 //! Run from the repository root:
 //!   cargo run --manifest-path tools/branding/Cargo.toml
 //!
-//! Verify that the committed asset matches this source:
+//! Verify the committed SVG assets match this source:
 //!   cargo run --manifest-path tools/branding/Cargo.toml -- --check
 //!
-//! The SVG is deliberately self-contained: no remote fonts, images, scripts,
-//! filters, or raster assets are needed.
+//! The assets are generated from SVG path data in this Rust source. No remote
+//! images, fonts, scripts, raster artwork, or image-generation output is used.
 
 use std::{
     env, fs, io,
@@ -15,131 +15,235 @@ use std::{
     process::ExitCode,
 };
 
-const OUTPUT: &str = "assets/branding/aceris-os.svg";
+const ICON_OUTPUT: &str = "assets/branding/aceris-os.svg";
+const BANNER_OUTPUT: &str = "assets/branding/aceris-os-banner.svg";
 
-/// Canonical vector artwork. The acerola and leaf retain the Aceris family
-/// identity; a Linux-inspired penguin mascot distinguishes the operating system.
-const ICON_SVG: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="title description">
-  <title id="title">Aceris OS</title>
-  <desc id="description">Acerola emblem integrated with a friendly Linux-inspired penguin mascot, on an indigo tile with subtle circuit details.</desc>
-  <defs>
-    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#111827"/>
-      <stop offset="1" stop-color="#211638"/>
-    </linearGradient>
-    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#22D3EE"/>
-      <stop offset="1" stop-color="#8B5CF6"/>
-    </linearGradient>
-    <linearGradient id="penguin" x1="0" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="#30394B"/>
-      <stop offset="1" stop-color="#090D18"/>
-    </linearGradient>
-    <linearGradient id="belly" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#DCE6F2"/>
-    </linearGradient>
-    <radialGradient id="fruit" cx="36%" cy="28%" r="78%">
-      <stop offset="0" stop-color="#FF8582"/>
-      <stop offset=".48" stop-color="#F01E49"/>
-      <stop offset="1" stop-color="#A90932"/>
-    </radialGradient>
-    <linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#258344"/>
-      <stop offset="1" stop-color="#8BE36A"/>
-    </linearGradient>
-    <radialGradient id="glow">
-      <stop offset=".55" stop-color="#22D3EE" stop-opacity="0"/>
-      <stop offset="1" stop-color="#8B5CF6" stop-opacity=".24"/>
-    </radialGradient>
-  </defs>
-
-  <!-- Desktop icon tile -->
-  <rect x="24" y="24" width="976" height="976" rx="224" fill="url(#background)"/>
-  <rect x="29" y="29" width="966" height="966" rx="220" fill="none" stroke="url(#edge)" stroke-width="8" stroke-opacity=".42"/>
-  <circle cx="512" cy="510" r="390" fill="url(#glow)"/>
-
-  <!-- Subtle Linux/technology orbit -->
-  <circle cx="512" cy="510" r="352" fill="none" stroke="url(#edge)" stroke-width="9" stroke-opacity=".48"/>
-  <g fill="none" stroke="url(#edge)" stroke-width="11" stroke-linecap="round" opacity=".78">
-    <path d="M174 470h64q28 0 28 28v30"/>
-    <path d="M850 470h-64q-28 0-28 28v30"/>
-    <path d="M512 158v50q0 28-28 48l-20 14"/>
-    <path d="M512 862v-42q0-28 28-48l20-14"/>
-  </g>
-  <g fill="#111827" stroke="url(#edge)" stroke-width="10">
-    <circle cx="174" cy="470" r="18"/>
-    <circle cx="850" cy="470" r="18"/>
-    <circle cx="512" cy="158" r="18"/>
-    <circle cx="512" cy="862" r="18"/>
-  </g>
-
-  <!-- Linux-inspired penguin mascot silhouette -->
-  <g>
-    <!-- Flippers -->
-    <path d="M330 490c-88 38-133 142-112 251 10 53 40 89 76 90 36 1 57-41 61-93l28-188Z" fill="#111827" stroke="#3B465A" stroke-width="9"/>
-    <path d="M694 490c88 38 133 142 112 251-10 53-40 89-76 90-36 1-57-41-61-93l-28-188Z" fill="#111827" stroke="#3B465A" stroke-width="9"/>
-    <!-- Head and body -->
-    <path d="M512 205c-156 0-260 121-260 300v218c0 151 105 231 260 231s260-80 260-231V505c0-179-104-300-260-300Z" fill="url(#penguin)" stroke="#46536B" stroke-width="12"/>
-    <!-- White face and belly -->
-    <path d="M512 278c-112 0-183 87-183 218v223c0 112 70 171 183 171s183-59 183-171V496c0-131-71-218-183-218Z" fill="url(#belly)"/>
-    <!-- Eyes -->
-    <ellipse cx="444" cy="330" rx="34" ry="43" fill="#FFFFFF"/>
-    <ellipse cx="580" cy="330" rx="34" ry="43" fill="#FFFFFF"/>
-    <ellipse cx="451" cy="339" rx="13" ry="19" fill="#111827"/>
-    <ellipse cx="587" cy="339" rx="13" ry="19" fill="#111827"/>
-    <!-- Beak -->
-    <path d="M476 390q36-30 72 0l-36 45Z" fill="#F59E0B" stroke="#D97706" stroke-width="6" stroke-linejoin="round"/>
-    <!-- Feet -->
-    <path d="M390 900q-56 2-75 38 57 25 132 2l12-28Z" fill="#F59E0B"/>
-    <path d="M634 900q56 2 75 38-57 25-132 2l-12-28Z" fill="#F59E0B"/>
-  </g>
-
-  <!-- Aceris identity: the original red acerola becomes the mascot's chest emblem -->
-  <g>
-    <circle cx="440" cy="594" r="132" fill="#8D092D"/>
-    <circle cx="584" cy="594" r="132" fill="#8D092D"/>
-    <circle cx="512" cy="681" r="132" fill="#8D092D"/>
-    <circle cx="440" cy="582" r="132" fill="url(#fruit)"/>
-    <circle cx="584" cy="582" r="132" fill="url(#fruit)"/>
-    <circle cx="512" cy="669" r="132" fill="url(#fruit)"/>
-    <g fill="none" stroke="#8E0A2B" stroke-width="8" stroke-linecap="round" opacity=".45">
-      <path d="M512 462c-9 57-9 113 0 164"/>
-      <path d="M512 626c-49 16-96 42-145 81"/>
-      <path d="M512 626c49 16 96 42 145 81"/>
-    </g>
-    <ellipse cx="398" cy="542" rx="37" ry="65" transform="rotate(28 398 542)" fill="#FFFFFF" opacity=".3"/>
-    <circle cx="468" cy="477" r="10" fill="#FFFFFF" opacity=".5"/>
-  </g>
-
-  <!-- Green leaf and stem -->
-  <path d="M512 470c-2-44 13-81 48-111" fill="none" stroke="#4B8D3B" stroke-width="17" stroke-linecap="round"/>
-  <path d="M552 363c29-70 119-91 208-55-13 81-103 121-208 55Z" fill="url(#leaf)"/>
-  <path d="M565 361c60-18 119-34 177-47" fill="none" stroke="#286A38" stroke-width="7" stroke-linecap="round" opacity=".65"/>
-  <path d="M512 467q-28-24-56 0 28 22 56 0 28 22 56 0-28-24-56 0Z" fill="#368B43"/>
-</svg>
+/// Aceris red/purple mark gradients and the signature green leaf.
+const MARK_DEFS: &str = r##"
+  <linearGradient id="aceris-mark" x1="0" y1="0" x2="0.92" y2="1">
+    <stop offset="0" stop-color="#FF6B6B"/>
+    <stop offset=".38" stop-color="#E5173F"/>
+    <stop offset=".72" stop-color="#B51C59"/>
+    <stop offset="1" stop-color="#71358F"/>
+  </linearGradient>
+  <linearGradient id="aceris-leaf" x1="0" y1="1" x2="1" y2="0">
+    <stop offset="0" stop-color="#2E8B3E"/>
+    <stop offset=".55" stop-color="#54B94D"/>
+    <stop offset="1" stop-color="#86D95F"/>
+  </linearGradient>
+  <linearGradient id="aceris-highlight" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity=".7"/>
+    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="aceris-controller" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#39204E"/>
+    <stop offset="1" stop-color="#1A0B2E"/>
+  </linearGradient>
 "##;
 
-fn repository_root() -> io::Result<PathBuf> {
-    match env::var_os("ACERIS_OS_ROOT") {
-        Some(path) => Ok(PathBuf::from(path)),
-        None => env::current_dir(),
-    }
+/// The central Aceris "A": a bold monogram, controller details and leaf-like
+/// motion stroke. Coordinates are authored on a 1024 x 1024 canvas.
+const MARK_ART: &str = r##"
+  <!-- Main A monogram; the triangular counter keeps the letter readable. -->
+  <path d="
+    M230 812
+    L408 260
+    C430 192 468 158 512 158
+    C556 158 594 192 616 260
+    L794 812
+    C809 859 780 892 737 892
+    C704 892 683 873 670 835
+    L632 716
+    L392 716
+    L354 835
+    C341 873 320 892 287 892
+    C244 892 215 859 230 812 Z
+    M433 610
+    L512 367
+    L591 610 Z"
+    fill="url(#aceris-mark)" fill-rule="evenodd" stroke="#FFB0B0" stroke-opacity=".22" stroke-width="8" stroke-linejoin="round"/>
+
+  <!-- Soft inner shine on the left stroke. -->
+  <path d="M278 798 L430 318 Q451 247 486 224"
+        fill="none" stroke="url(#aceris-highlight)" stroke-width="24"
+        stroke-linecap="round" opacity=".72"/>
+
+  <!-- Aceris leaf in motion, wrapping across the A without using flag colors. -->
+  <path d="M278 738
+           C388 638 518 604 724 405
+           C687 548 563 681 278 738 Z"
+        fill="url(#aceris-leaf)" stroke="#1F5E2B" stroke-width="7"
+        stroke-linejoin="round"/>
+  <path d="M301 718 C431 641 563 560 690 439"
+        fill="none" stroke="#C8F7A2" stroke-width="9"
+        stroke-linecap="round" opacity=".56"/>
+
+  <!-- Controller silhouette integrated into the A counter. -->
+  <path d="M408 468
+           C428 436 466 437 512 461
+           C558 437 596 436 616 468
+           C641 506 620 558 586 568
+           L438 568
+           C404 558 383 506 408 468 Z"
+        fill="url(#aceris-controller)" stroke="#F5EEF8"
+        stroke-width="10" stroke-opacity=".88"/>
+
+  <!-- D-pad. -->
+  <path d="M459 475 H478 V494 H497 V513 H478 V532 H459 V513 H440 V494 H459 Z"
+        fill="#F5EEF8"/>
+
+  <!-- Four action buttons. -->
+  <g fill="#F5EEF8">
+    <circle cx="554" cy="486" r="9"/>
+    <circle cx="578" cy="510" r="9"/>
+    <circle cx="530" cy="510" r="9"/>
+    <circle cx="554" cy="534" r="9"/>
+  </g>
+  <circle cx="554" cy="510" r="3.5" fill="#E5173F"/>
+"##;
+
+fn icon_svg() -> String {
+    format!(
+        r##"<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 1024 1024" width="1024" height="1024"
+     role="img" aria-labelledby="title description">
+  <title id="title">Aceris OS</title>
+  <desc id="description">A bold Aceris letter A in crimson and violet, crossed by the brand's green leaf and containing a minimal game controller.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4A1D5E"/>
+      <stop offset="1" stop-color="#1A0B2E"/>
+    </linearGradient>
+    <radialGradient id="ambient" cx="50%" cy="40%" r="64%">
+      <stop offset="0" stop-color="#E5173F" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#E5173F" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF6B6B" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#86D95F" stop-opacity=".42"/>
+    </linearGradient>
+    {MARK_DEFS}
+  </defs>
+
+  <rect x="24" y="24" width="976" height="976" rx="224" fill="url(#background)"/>
+  <rect x="30" y="30" width="964" height="964" rx="218"
+        fill="none" stroke="url(#rim)" stroke-width="8" stroke-opacity=".56"/>
+  <circle cx="512" cy="510" r="430" fill="url(#ambient)"/>
+
+  <!-- Restrained orbit and node details, visible at launcher sizes. -->
+  <circle cx="512" cy="512" r="405" fill="none"
+          stroke="#E8B8E8" stroke-opacity=".12" stroke-width="5"/>
+  <circle cx="512" cy="512" r="374" fill="none"
+          stroke="#86D95F" stroke-opacity=".16" stroke-width="3"
+          stroke-dasharray="4 22"/>
+  <g fill="#1A0B2E" stroke="#86D95F" stroke-width="8" opacity=".82">
+    <circle cx="170" cy="512" r="15"/>
+    <circle cx="854" cy="512" r="15"/>
+    <circle cx="512" cy="170" r="15"/>
+    <circle cx="512" cy="854" r="15"/>
+  </g>
+
+  {MARK_ART}
+</svg>
+"##
+    )
 }
 
-fn write_or_check(root: &Path, check: bool) -> io::Result<()> {
-    let target = root.join(OUTPUT);
+fn banner_svg() -> String {
+    format!(
+        r##"<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 1600 620" width="1600" height="620"
+     role="img" aria-labelledby="title description">
+  <title id="title">Aceris OS — Liberdade para criar, jogar e evoluir</title>
+  <desc id="description">Aceris OS branding banner with its crimson and violet A monogram, green leaf and game controller detail.</desc>
+  <defs>
+    <linearGradient id="banner-background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1A0B2E"/>
+      <stop offset=".55" stop-color="#2A1240"/>
+      <stop offset="1" stop-color="#10091E"/>
+    </linearGradient>
+    <linearGradient id="banner-title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFF2F4"/>
+      <stop offset=".55" stop-color="#FF6B6B"/>
+      <stop offset="1" stop-color="#C38BEA"/>
+    </linearGradient>
+    <linearGradient id="banner-line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E5173F"/>
+      <stop offset="1" stop-color="#86D95F"/>
+    </linearGradient>
+    {MARK_DEFS}
+  </defs>
+
+  <rect width="1600" height="620" rx="44" fill="url(#banner-background)"/>
+  <g opacity=".16" fill="none" stroke="#9B6CB7" stroke-width="3">
+    <path d="M0 90 H260 L365 195 H530"/>
+    <path d="M1600 115 H1380 L1275 220 H1160"/>
+    <path d="M0 530 H235 L325 440 H450"/>
+    <path d="M1600 510 H1400 L1310 420 H1200"/>
+  </g>
+  <g opacity=".14" fill="none" stroke="#86D95F" stroke-width="5" stroke-linecap="round">
+    <path d="M80 160h110v48h62"/>
+    <path d="M1520 180h-100v45h-70"/>
+    <path d="M85 460h105v-42h65"/>
+  </g>
+
+  <!-- Reuse the exact same vector mark as the desktop icon. -->
+  <svg x="74" y="54" width="510" height="510" viewBox="0 0 1024 1024">
+    {MARK_ART}
+  </svg>
+
+  <g>
+    <text x="650" y="265" fill="url(#banner-title)"
+          font-family="Inter, DejaVu Sans, sans-serif"
+          font-size="108" font-weight="800" letter-spacing="-5">Aceris OS</text>
+    <rect x="654" y="300" width="650" height="7" rx="3.5" fill="url(#banner-line)"/>
+    <text x="658" y="370" fill="#F5EEF8"
+          font-family="Inter, DejaVu Sans, sans-serif"
+          font-size="34" font-weight="500">Liberdade para criar, jogar e evoluir.</text>
+
+    <g font-family="Inter, DejaVu Sans, sans-serif" font-size="22"
+       font-weight="600" fill="#F5EEF8">
+      <text x="660" y="454">DESENVOLVIMENTO</text>
+      <text x="930" y="454">JOGOS</text>
+      <text x="1080" y="454">PERFORMANCE</text>
+      <text x="1330" y="454">PRODUTIVIDADE</text>
+    </g>
+    <g fill="none" stroke="#A879C5" stroke-width="2" opacity=".65">
+      <path d="M900 428v44"/>
+      <path d="M1050 428v44"/>
+      <path d="M1300 428v44"/>
+    </g>
+
+    <rect x="655" y="500" width="650" height="62" rx="31"
+          fill="#1A0B2E" stroke="#A879C5" stroke-width="2"/>
+    <circle cx="698" cy="531" r="14" fill="#E5173F"/>
+    <path d="M698 509v9m0 26v9m-22-22h9m26 0h9" stroke="#86D95F"
+          stroke-width="5" stroke-linecap="round"/>
+    <text x="730" y="539" fill="#F5EEF8"
+          font-family="Inter, DejaVu Sans, sans-serif" font-size="21">Baseado em Ubuntu</text>
+    <path d="M925 514v34" stroke="#A879C5" stroke-width="2"/>
+    <path d="M970 515l23 16-23 16-23-16Z" fill="#2E8B3E"/>
+    <circle cx="970" cy="531" r="10" fill="#F5EEF8"/>
+    <path d="M961 531q9-9 18 0" fill="none" stroke="#E5173F" stroke-width="3"/>
+    <text x="1010" y="539" fill="#F5EEF8"
+          font-family="Inter, DejaVu Sans, sans-serif" font-size="21">Feito no Brasil</text>
+  </g>
+</svg>
+"##
+    )
+}
+
+fn write_or_check(root: &Path, path: &str, contents: &str, check: bool) -> io::Result<()> {
+    let target = root.join(path);
 
     if check {
         let actual = fs::read_to_string(&target)?;
-        if actual != ICON_SVG {
+        if actual != contents {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!(
-                    "{} is out of date; run the branding generator to refresh it",
-                    target.display()
-                ),
+                format!("{} is out of date; run the branding generator", target.display()),
             ));
         }
         println!("verified {}", target.display());
@@ -149,25 +253,39 @@ fn write_or_check(root: &Path, check: bool) -> io::Result<()> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(&target, ICON_SVG)?;
+    fs::write(&target, contents)?;
     println!("generated {}", target.display());
     Ok(())
 }
 
 fn main() -> ExitCode {
-    let mut check = false;
-    for arg in env::args().skip(1) {
-        match arg.as_str() {
-            "--check" => check = true,
-            other => {
-                eprintln!("unknown argument: {other}");
-                eprintln!("usage: aceris-os-branding [--check]");
-                return ExitCode::from(2);
-            }
+    let check = match env::args().nth(1).as_deref() {
+        None => false,
+        Some("--check") => true,
+        Some(other) => {
+            eprintln!("unknown argument: {other}");
+            eprintln!("usage: aceris-os-branding [--check]");
+            return ExitCode::from(2);
         }
-    }
+    };
 
-    match repository_root().and_then(|root| write_or_check(&root, check)) {
+    let root = match env::var_os("ACERIS_OS_ROOT") {
+        Some(path) => PathBuf::from(path),
+        None => match env::current_dir() {
+            Ok(path) => path,
+            Err(error) => {
+                eprintln!("branding error: {error}");
+                return ExitCode::FAILURE;
+            }
+        },
+    };
+
+    let icon = icon_svg();
+    let banner = banner_svg();
+    let result = write_or_check(&root, ICON_OUTPUT, &icon, check)
+        .and_then(|()| write_or_check(&root, BANNER_OUTPUT, &banner, check));
+
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("branding error: {error}");
@@ -181,29 +299,41 @@ mod tests {
     use super::*;
 
     #[test]
-    fn icon_is_a_self_contained_accessible_svg() {
-        assert!(ICON_SVG.contains("<svg "));
-        assert!(ICON_SVG.contains("viewBox=\"0 0 1024 1024\""));
-        assert!(ICON_SVG.contains("<title id=\"title\">Aceris OS</title>"));
-        assert!(ICON_SVG.contains("<desc id=\"description\">"));
-        assert!(!ICON_SVG.contains("<script"));
-        assert!(!ICON_SVG.contains("<image"));
-        assert!(!ICON_SVG.contains("xlink:href"));
-        assert!(!ICON_SVG.contains(r#"href="http://"#));
-        assert!(!ICON_SVG.contains(r#"href="https://"#));
-    }
-
-    #[test]
-    fn icon_preserves_the_aceris_fruit_palette() {
-        for colour in ["#F01E49", "#FF8582", "#A90932", "#258344", "#8BE36A"] {
-            assert!(ICON_SVG.contains(colour), "missing brand colour {colour}");
+    fn icon_and_banner_are_accessible_self_contained_svg() {
+        for svg in [icon_svg(), banner_svg()] {
+            assert!(svg.contains("<svg "));
+            assert!(svg.contains("<title id=\"title\">"));
+            assert!(svg.contains("<desc id=\"description\">"));
+            assert!(!svg.contains("<script"));
+            assert!(!svg.contains("<image"));
+            assert!(!svg.contains("xlink:href"));
+            assert!(!svg.contains("href=\"http://"));
+            assert!(!svg.contains("href=\"https://"));
         }
     }
 
     #[test]
-    fn operating_system_identity_is_distinct_from_the_emulator_icon() {
-        assert!(ICON_SVG.contains("url(#edge)"));
-        assert!(ICON_SVG.contains("Linux-inspired penguin mascot"));
-        assert!(ICON_SVG.contains("Aceris OS"));
+    fn mark_preserves_aceris_red_purple_and_green_palette() {
+        for colour in ["#FF6B6B", "#E5173F", "#8E0A2B", "#2E8B3E", "#86D95F"] {
+            assert!(MARK_DEFS.contains(colour), "missing brand colour {colour}");
+        }
+    }
+
+    #[test]
+    fn icon_is_a_linux_gaming_os_monogram_not_the_previous_penguin() {
+        let svg = icon_svg();
+        assert!(svg.contains("M230 812"));
+        assert!(svg.contains("Controller silhouette integrated"));
+        assert!(svg.contains("Aceris OS"));
+        assert!(!svg.contains("penguin"));
+    }
+
+    #[test]
+    fn banner_uses_the_same_mark_and_has_project_identity() {
+        let svg = banner_svg();
+        assert!(svg.contains("Liberdade para criar, jogar e evoluir."));
+        assert!(svg.contains("Baseado em Ubuntu"));
+        assert!(svg.contains("Feito no Brasil"));
+        assert!(svg.contains(MARK_ART));
     }
 }
