@@ -192,6 +192,16 @@ fn print_info(path: &Path, info: &PeInfo) {
     println!("Image type: {}", if info.is_dll { "DLL" } else { "EXE" });
 }
 
+fn machine_format_matches(machine: Machine, format: PeFormat) -> bool {
+    matches!(
+        (machine, format),
+        (Machine::X86, PeFormat::Pe32)
+            | (Machine::X86_64, PeFormat::Pe32Plus)
+            | (Machine::Arm, PeFormat::Pe32)
+            | (Machine::Arm64, PeFormat::Pe32Plus)
+    )
+}
+
 fn host_can_run(machine: Machine) -> bool {
     match env::consts::ARCH {
         "x86_64" => matches!(machine, Machine::X86 | Machine::X86_64),
@@ -216,6 +226,14 @@ fn run_pe(path: &Path, arguments: &[OsString]) -> Result<ExitCode, String> {
         return Err(format!(
             "refusing to launch subsystem {}; kernel drivers, EFI programs and native images are not Windows desktop applications",
             info.subsystem.label()
+        ));
+    }
+
+    if !machine_format_matches(info.machine, info.format) {
+        return Err(format!(
+            "PE machine {} is inconsistent with optional-header format {}",
+            info.machine.label(),
+            info.format.label()
         ));
     }
 
@@ -374,6 +392,14 @@ mod tests {
     fn identifies_dlls_without_treating_them_as_executables() {
         let info = parse_pe(&make_pe(0x8664, 0x020b, 2, 0x2002)).expect("valid PE DLL");
         assert!(info.is_dll);
+    }
+
+    #[test]
+    fn rejects_inconsistent_machine_and_optional_header_pairs() {
+        assert!(!machine_format_matches(Machine::X86_64, PeFormat::Pe32));
+        assert!(!machine_format_matches(Machine::X86, PeFormat::Pe32Plus));
+        assert!(machine_format_matches(Machine::X86_64, PeFormat::Pe32Plus));
+        assert!(machine_format_matches(Machine::X86, PeFormat::Pe32));
     }
 
     #[test]
