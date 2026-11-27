@@ -15,16 +15,16 @@ A escolha da versão LTS prioriza previsibilidade e janela longa de manutenção
 
 ## 2. Ambiente gráfico
 
-**Candidato para a primeira prova de conceito: Xfce.**
+**Escolha para o primeiro protótipo Live: Xfce via `xubuntu-desktop-minimal`.**
 
 Motivos para avaliar Xfce:
 - É um ambiente de desktop relativamente enxuto.
 - Permite manter a base de pacotes próxima do ecossistema Ubuntu.
 - Pode reservar mais recursos para IDEs, compiladores, ferramentas Android e jogos do que um desktop mais pesado, dependendo da configuração final.
 
-Xfce ainda não está aprovado. A decisão depende de testar sessão, compositor, escala, áudio, atalhos, gerenciamento de energia, Wayland/X11 e uso real de memória no hardware de referência.
+Essa escolha vale para o primeiro protótipo, não fecha a experiência definitiva do Aceris OS. A imagem usará o metapacote oficial `xubuntu-desktop-minimal` para herdar a composição mínima mantida pelo flavor, e testará sessão, compositor, escala, áudio, atalhos, gerenciamento de energia, Wayland/X11 e uso real de memória no hardware de referência.
 
-**Atenção ao ciclo de suporte:** a edição oficial Xubuntu 26.04 LTS anuncia três anos de suporte, até abril de 2029. O Aceris OS será um projeto independente e deverá documentar e manter os componentes adicionais que incluir; não deve sugerir que todo pacote Xfce herda automaticamente a mesma cobertura de suporte padrão do Ubuntu Main.
+**Atenção ao ciclo de suporte:** o flavor oficial Xubuntu 26.04 LTS anuncia três anos de suporte, até abril de 2029. O Ubuntu 26.04 LTS possui cinco anos de manutenção padrão, até abril de 2031. Como Aceris OS é independente, deverá acompanhar avisos de segurança e manter/atualizar seus componentes Xfce quando a cobertura do flavor terminar; não presumir que o metapacote `xubuntu-desktop-minimal` recebe automaticamente cinco anos de suporte.
 
 ## 3. Requisitos e máquina de referência
 
@@ -66,16 +66,17 @@ O mecanismo ubuntu-drivers é o caminho suportado pelo Ubuntu para selecionar dr
 
 A criptografia TPM/FDE da versão 26.04 possui limitações de kernel/módulos descritas nas notas oficiais, inclusive cenários envolvendo VMD. Não ativar esse modo por padrão até testar o armazenamento e a recuperação nas variantes-alvo.
 
-## 5. Componentes da primeira imagem
+## 5. Componentes do primeiro protótipo Live
 
-**Apenas candidatos; nenhuma ISO foi construída ainda.**
+**Manifesto implementado; ISO ainda não construída.**
 
-- Sessão gráfica Xfce, se aprovada pelos testes.
-- NetworkManager para conexões.
-- PipeWire/PulseAudio conforme a composição suportada pela base.
-- Mesa e drivers fornecidos pela base Ubuntu, quando aplicáveis.
-- Firmware Ubuntu necessário aos adaptadores detectados ou à compatibilidade Live planejada.
-- Ferramentas de diagnóstico PCI/USB e relatório de hardware.
+- `xubuntu-desktop-minimal` para a sessão Xfce e utilitários desktop mínimos.
+- `casper` para inicialização da sessão Live.
+- `linux-generic` para o kernel genérico Ubuntu.
+- `linux-firmware` e `firmware-sof-signed` para uma cobertura ampla inicial de Wi-Fi, Bluetooth, gráficos e áudio.
+- `ubuntu-drivers-common` para descoberta/instalação assistida de drivers suportados.
+- `mesa-vulkan-drivers` e `vulkan-tools` para aceleração e diagnóstico Vulkan.
+- `pciutils`, `usbutils`, `lshw`, `dmidecode`, `rfkill`, `mokutil`, `fwupd`, `nvme-cli` e `smartmontools` para diagnóstico.
 - Ferramentas de acessibilidade, idioma e configuração regional.
 - Navegador e utilitários essenciais selecionados após avaliação de tamanho, segurança e manutenção.
 
@@ -91,7 +92,7 @@ A integração desktop futura deverá instalar o ícone no tema hicolor em scala
 
 ## 7. Construção da ISO
 
-Ainda não foi escolhida a ferramenta de geração da imagem.
+**Ferramenta escolhida para o primeiro protótipo: `live-build` no modo Ubuntu.** O manifesto está em `build/live/config/package-lists/aceris-base.list.chroot`; o fluxo é documentado em [LIVE_IMAGE.md](LIVE_IMAGE.md).
 
 Critérios obrigatórios:
 1. Build automatizável em ambiente limpo.
@@ -101,7 +102,7 @@ Critérios obrigatórios:
 5. Testes de boot UEFI e instalação em máquina virtual antes de testes físicos.
 6. Processo seguro de atualização e recuperação.
 
-A infraestrutura oficial de imagens Ubuntu utiliza componentes como ubuntu-cdimage, Launchpad e live-build. Isso serve como referência arquitetural, mas não significa que o Aceris OS já tenha acesso ou esteja integrado ao pipeline oficial Ubuntu.
+A Canonical documenta a construção de imagens Ubuntu por meio de `ubuntu-cdimage`, `livecd-rootfs` e `live-build`. Aceris OS usa localmente o modo Ubuntu de `live-build` para a prova de conceito; isso não significa que o projeto tenha acesso ou esteja integrado ao pipeline oficial Ubuntu. O primeiro build é auditável, mas ainda não bit a bit reproduzível: o manifesto usa os repositórios atuais `resolute`, sem snapshot de versões fixado.
 
 ## 8. Critérios para aprovar a primeira imagem
 
