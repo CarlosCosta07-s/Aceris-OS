@@ -33,12 +33,14 @@ Verificar que o asset versionado corresponde ao código:
 | Vermelho claro | #FF6B6B |
 | Vermelho principal | #E5173F |
 | Violeta complementar | #71358F |
-| Roxo do controle | #1A0B2E |
-| Texto claro | #F5EEF8 |
+| Vermelho profundo | #8E0A2B |
+| Violeta complementar | #71358F |
 | Folha verde | #2E8B3E |
 | Folha clara | #86D95F |
+| Controle / contraste | #1A0B2E |
+| Texto claro | #F5EEF8 |
 
-As cores vermelha e verde mantêm a ligação com o emulador; o ciano e o violeta representam a identidade de sistema e os circuitos.
+O vermelho, o verde e o roxo preservam a ligação com o emulador Aceris. O violeta aprofunda o gradiente do monograma; o verde conduz o movimento visual da folha.
 
 ## Integração Linux
 
