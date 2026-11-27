@@ -37,6 +37,7 @@ O firmware permanece vindo dos repositórios Ubuntu, com origem e licenças pró
 - `scripts/build-live-iso.sh`: prepara overlays e gera a ISO.
 - `scripts/validate-live-config.sh`: valida manifesto, perfis opcionais, testes Rust e configuração live-build.
 - `scripts/aceris-drivers.sh`: diagnóstico de drivers e instalação NVIDIA após confirmação.
+- `aceris-drivers.desktop`: atalho de diagnóstico disponível no menu de aplicativos Xfce.
 - `profiles/features/`: conjuntos opcionais de pacotes para hardware/periféricos e compatibilidade Windows.
 - `aceris-features`: comando instalado em `/usr/bin` para adicionar um perfil opcional.
 - `aceris-drivers`: comando instalado em `/usr/bin` para diagnosticar e instalar o driver NVIDIA recomendado com confirmação.
