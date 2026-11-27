@@ -16,6 +16,8 @@ A primeira imagem é um **Live desktop de desenvolvimento**, destinado a iniciar
 - Pacote agregado `linux-firmware` e firmware Intel SOF assinado.
 - Mesa Vulkan, ferramenta de diagnóstico Vulkan e `ubuntu-drivers-common`.
 - Ferramentas de inventário PCI/USB, armazenamento, Secure Boot e firmware.
+- `network-manager`, `bluez`, microcode Intel/AMD e `power-profiles-daemon`.
+- Binário Rust `aceris-exe`, compilado na etapa de build.
 
 O Xubuntu 26.04 é um flavor oficial do Ubuntu, com Xfce 4.20. O flavor publica três anos de suporte; a base Ubuntu 26.04 LTS tem manutenção padrão de cinco anos. O Aceris OS é independente e deverá manter/validar os componentes específicos que distribuir além dos prazos do upstream. A primeira imagem usa o flavor apenas como origem dos pacotes desktop, sem se declarar Xubuntu.
 
@@ -33,13 +35,15 @@ O firmware permanece vindo dos repositórios Ubuntu, com origem e licenças pró
 - `scripts/bootstrap-build-host.sh`: instala as ferramentas do host de build.
 - `scripts/configure-live-build.sh`: configura o live-build no modo Ubuntu.
 - `scripts/build-live-iso.sh`: prepara overlays e gera a ISO.
-- `scripts/validate-live-config.sh`: valida manifesto, scripts e configuração live-build.
+- `scripts/validate-live-config.sh`: valida manifesto, perfis opcionais, testes Rust e configuração live-build.
+- `profiles/features/`: conjuntos opcionais de pacotes para hardware/periféricos e compatibilidade Windows.
+- `tools/aceris-pe/`: código Rust do Aceris PE Runtime.
 
-O ícone e o relatório de hardware são copiados da fonte canônica durante a construção. Não mantemos cópias manuais desses assets na configuração da imagem.
+O ícone, o relatório de hardware, o instalador de perfis e o binário `aceris-exe` são copiados/compilados a partir das fontes do repositório durante a construção. Os arquivos de perfil são colocados em `/usr/share/aceris-os/profiles/features`.
 
 ## Preparar o host
 
-Use um host Ubuntu 26.04 x86-64 com pelo menos 25 GiB livres. A construção requer privilégios administrativos e pode consumir bastante CPU, RAM, espaço temporário e tráfego de rede.
+Use um host Ubuntu 26.04 x86-64 com pelo menos 25 GiB livres. O host também precisa de `cargo`, `rustc` e `rustfmt` para compilar e testar o Aceris PE Runtime. A construção requer privilégios administrativos e pode consumir bastante CPU, RAM, espaço temporário e tráfego de rede.
 
 ```bash
 bash scripts/bootstrap-build-host.sh
