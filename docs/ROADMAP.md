@@ -54,6 +54,9 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Ampliar o manifesto base com microcode Intel/AMD, NetworkManager, BlueZ e perfis de energia.
 - [x] Criar perfis opcionais para impressão, digitalização, aceleração de vídeo e gestão térmica.
 - [x] Criar instalador de perfis com allowlist, sem instalar drivers aleatórios.
+- [x] Criar o comando `aceris-drivers` para diagnóstico e instalação NVIDIA com confirmação explícita.
+- [x] Integrar o diagnóstico de drivers ao menu de aplicativos do Xfce.
+- [x] Ampliar o perfil VA-API com Intel, Mesa Gallium e `vainfo` para testes locais.
 - [x] Criar o Aceris PE Runtime em Rust para validar cabeçalhos PE e inspecionar executáveis sem executá-los.
 - [x] Integrar o comando `aceris-exe run` com Wine para executar o PE original sem conversão de arquivo.
 - [ ] Testar executáveis Windows GUI e console reais, x86 e x86-64, em ambientes limpos.
