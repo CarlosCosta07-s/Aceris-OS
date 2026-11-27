@@ -30,16 +30,20 @@ O Ubuntu 26.04 LTS recebe manutenção de segurança padrão até maio de 2031. 
 | --- | --- |
 | Sistema-base | **Ubuntu 26.04.1 LTS — aprovado** |
 | Arquitetura inicial | amd64 / x86-64 |
-| Ambiente gráfico | Xfce — candidato, sujeito a protótipo e testes |
+| Ambiente gráfico | Xfce via Xubuntu Desktop Minimal — selecionado para o primeiro protótipo Live |
 | Gerenciamento de pacotes | APT / pacotes Ubuntu |
 | Kernel | Kernel Ubuntu, sem modificações próprias na primeira fase |
 | Firmware | Pacotes oficiais linux-firmware do Ubuntu, escolhidos por cobertura e tamanho |
 | Drivers NVIDIA | Ferramentas e pacotes oficiais Ubuntu, apenas quando detectados e autorizados |
 | Idioma principal | Português do Brasil |
 | Idioma adicional | Inglês |
-| Construção da ISO | Ferramenta reproduzível a selecionar e validar |
+| Construção da ISO | `live-build` em modo Ubuntu — configuração inicial criada e em validação |
 
-O Aceris OS não pretende manter um kernel próprio nesta fase. A escolha final do ambiente gráfico, instalador, seleção de pacotes e ferramenta de construção da ISO depende da prova de conceito.
+O Aceris OS não pretende manter um kernel próprio nesta fase. Xfce foi selecionado para o primeiro protótipo Live por meio do metapacote oficial `xubuntu-desktop-minimal`; a composição definitiva do desktop e o instalador ainda dependem de testes.
+
+## Primeiro protótipo Live
+
+A configuração inicial da imagem Live está em `build/live/`, com manifesto de pacotes, identidade de sistema e ferramentas de build em `scripts/`. A primeira imagem usa `live-build` no modo Ubuntu, `casper`, Xfce minimal e o metapacote `linux-firmware` para ampliar a cobertura de hardware. **Ainda não há ISO publicada nem instalador**. Consulte [docs/LIVE_IMAGE.md](docs/LIVE_IMAGE.md) para preparar o host, validar a configuração e construir a imagem de desenvolvimento.
 
 ## Identidade visual
 
@@ -92,6 +96,9 @@ Pacotes, firmwares, drivers, temas e outros componentes de terceiros mantêm sua
 - [x] Identidade vetorial do sistema criada por gerador Rust.
 - [x] Estratégia inicial de drivers e matriz de compatibilidade documentadas.
 - [x] Script de inventário de hardware criado.
+- [x] Manifesto inicial de pacotes e configuração `live-build` para o protótipo Live.
+- [x] Scripts de preparação, configuração e validação do ambiente de build.
+- [ ] Gerar e validar a primeira ISO Live em VM UEFI.
 - [ ] Inventário completo do hardware de referência.
 - [ ] Aprovar o ambiente gráfico após protótipo.
 - [ ] Selecionar e validar a ferramenta de construção da ISO.
