@@ -58,7 +58,7 @@ A arte é descrita em Rust e exportada como SVG vetorial autossuficiente:
 
 ## Migração de hardware e drivers
 
-A estratégia de compatibilidade com componentes Linux está em [docs/HARDWARE_SUPPORT.md](docs/HARDWARE_SUPPORT.md). O sistema-base inclui kernel Ubuntu, firmware amplo, microcode Intel/AMD, NetworkManager, BlueZ, gerenciamento de energia e descoberta de drivers NVIDIA. Perfis opcionais cobrem Bluetooth gráfico, impressoras, scanners, aceleração de mídia e gerenciamento térmico específico de Intel.
+A estratégia de compatibilidade com componentes Linux está em [docs/HARDWARE_SUPPORT.md](docs/HARDWARE_SUPPORT.md). O sistema-base inclui kernel Ubuntu, firmware amplo, microcode Intel/AMD, NetworkManager, BlueZ, gerenciamento de energia e descoberta de drivers NVIDIA. Perfis opcionais cobrem a interface Bluetooth, impressoras, scanners, aceleração de mídia e gerenciamento térmico específico de Intel. O comando `aceris-drivers status` ajuda a identificar componentes sem driver vinculado; `sudo aceris-drivers install-nvidia` mostra a recomendação do Ubuntu e só instala após confirmação.
 
 O relatório de inventário ajuda a identificar hardware por IDs PCI/USB e drivers vinculados. Não instalamos drivers Windows `.inf`/`.sys`: eles não são módulos Linux e não podem ser simplesmente copiados para o Aceris OS.
 
@@ -66,9 +66,9 @@ O relatório de inventário ajuda a identificar hardware por IDs PCI/USB e drive
 
 Começamos o [Aceris PE Runtime](docs/WINDOWS_EXECUTION.md), uma ferramenta Rust chamada `aceris-exe` que inspeciona executáveis PE e pode solicitar sua execução sem conversão do arquivo original. O backend inicial será Wine + `wine-binfmt`, instalável pelo perfil opcional `windows-compat`. Isso permite integração transparente, mas **não é execução nativa pela ABI do Linux nem uma implementação própria das APIs Windows**. A construção de um runtime Win32 próprio é um objetivo de longo prazo.
 
-## Hardware e drivers
+## Inventário do Acer Aspire 3
 
-A estratégia de compatibilidade é documentada em [docs/DRIVER_SUPPORT.md](docs/DRIVER_SUPPORT.md), com uma matriz específica para a família Aspire 3 em [docs/ASPIRE_3_COMPATIBILITY.md](docs/ASPIRE_3_COMPATIBILITY.md).
+A estratégia de compatibilidade também está detalhada em [docs/DRIVER_SUPPORT.md](docs/DRIVER_SUPPORT.md), com uma matriz específica para a família Aspire 3 em [docs/ASPIRE_3_COMPATIBILITY.md](docs/ASPIRE_3_COMPATIBILITY.md).
 
 O script [tools/collect-hardware-report.sh](tools/collect-hardware-report.sh) coleta DMI, PCI/USB IDs, modalias, drivers vinculados e armazenamento a partir de uma sessão Linux Live. Ele não instala drivers e não coleta intencionalmente serial, UUID ou endereço MAC.
 
@@ -107,6 +107,8 @@ Pacotes, firmwares, drivers, temas e outros componentes de terceiros mantêm sua
 - [x] Estratégia inicial de drivers e matriz de compatibilidade documentadas.
 - [x] Script de inventário de hardware criado.
 - [x] Perfis opcionais de impressoras, scanners, Bluetooth, vídeo e compatibilidade Windows.
+- [x] Ferramenta de diagnóstico de drivers e instalação NVIDIA com confirmação explícita.
+- [x] Associação MIME de executáveis PE ao Aceris PE Runtime.
 - [x] Primeira ferramenta Rust para inspecionar PE e abrir executáveis Windows originais via Wine.
 - [x] Manifesto inicial de pacotes e configuração `live-build` para o protótipo Live.
 - [x] Scripts de preparação, configuração e validação do ambiente de build.
