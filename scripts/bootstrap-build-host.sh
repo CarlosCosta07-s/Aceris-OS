@@ -32,4 +32,7 @@ apt-get install -y --no-install-recommends \
   mtools \
   dosfstools \
   rsync \
+  cargo \
+  rustc \
+  rustfmt \
   ca-certificates
