@@ -10,7 +10,7 @@ A primeira imagem é um **Live desktop de desenvolvimento**, destinado a iniciar
 
 - Ubuntu 26.04 LTS, suite `resolute`.
 - Arquitetura `amd64`.
-- Ambiente Xfce a partir do metapacote oficial `xubuntu-desktop-minimal`.
+- Ambiente Xfce a partir do metapacote oficial `xubuntu-desktop-minimal`, com `xfce4-terminal` para o lançador de diagnóstico.
 - Live boot com `casper`.
 - Kernel genérico Ubuntu.
 - Pacote agregado `linux-firmware` e firmware Intel SOF assinado.
@@ -54,7 +54,7 @@ bash scripts/build-live-iso.sh
 
 O artefato local é colocado em `dist/Aceris-OS-0.1.0-dev.1-live-amd64.iso`, acompanhado de SHA-256 e informações básicas do build.
 
-Também existe o workflow manual **Actions → Build Aceris OS Live ISO → Run workflow** no GitHub. Ele constrói a mesma imagem na infraestrutura do GitHub Actions e publica ISO, checksum e build-info por sete dias. Esse workflow é manual para não gerar uma imagem completa em cada commit.
+Também existe o workflow manual **Actions → Build Aceris OS Live ISO → Run workflow** no GitHub. Ele constrói a mesma imagem na infraestrutura do GitHub Actions e publica ISO, checksum e build-info por sete dias. Esse workflow é manual para não gerar uma imagem completa em cada commit. A execução precisa terminar com sucesso antes que o artefato seja disponibilizado na aba de artifacts.
 
 O build usa os repositórios assinados atuais de Ubuntu `resolute`. Como os índices e versões de pacotes avançam, executar o mesmo comando em outra data não garante uma ISO bit a bit idêntica. O arquivo de informações registra o contexto do build; pinning por snapshot e assinatura de release serão adicionados antes de uma distribuição pública.
 
