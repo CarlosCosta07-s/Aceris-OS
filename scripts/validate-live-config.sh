@@ -2,7 +2,7 @@
 # Static and optional archive/build-config validation for the Live image.
 set -Eeuo pipefail
 
-ROOT_DIR="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_LIST="$ROOT_DIR/build/live/config/package-lists/aceris-base.list.chroot"
 OS_RELEASE="$ROOT_DIR/build/live/config/includes.chroot/usr/lib/os-release"
 CHECK_PACKAGES=false
@@ -29,14 +29,14 @@ grep -q '^UBUNTU_CODENAME=resolute$' "$OS_RELEASE"
 declare -A seen=()
 packages=()
 while IFS= read -r line || [[ -n "$line" ]]; do
-  line="\${line%%#*}"
+  line="${line%%#*}"
   line="$(xargs <<< "$line")"
   [[ -z "$line" ]] && continue
   if [[ ! "$line" =~ ^[a-z0-9][a-z0-9.+-]*$ ]]; then
     echo "Invalid package name in manifest: $line" >&2
     exit 1
   fi
-  if [[ -n "\${seen[$line]+x}" ]]; then
+  if [[ -n "${seen[$line]+x}" ]]; then
     echo "Duplicate package in manifest: $line" >&2
     exit 1
   fi
@@ -55,8 +55,8 @@ required=(
   pciutils
   usbutils
 )
-for package in "\${required[@]}"; do
-  if [[ -z "\${seen[$package]+x}" ]]; then
+for package in "${required[@]}"; do
+  if [[ -z "${seen[$package]+x}" ]]; then
     echo "Required package missing from manifest: $package" >&2
     exit 1
   fi
@@ -68,7 +68,7 @@ bash -n "$ROOT_DIR/scripts/bootstrap-build-host.sh"
 bash -n "$ROOT_DIR/tools/collect-hardware-report.sh"
 
 if "$CHECK_PACKAGES"; then
-  for package in "\${packages[@]}"; do
+  for package in "${packages[@]}"; do
     if ! apt-cache show "$package" >/dev/null 2>&1; then
       echo "Package is not available from configured Ubuntu repositories: $package" >&2
       exit 1
@@ -88,4 +88,4 @@ if "$CHECK_LIVE_BUILD"; then
   )
 fi
 
-printf 'Aceris OS Live configuration validated (%d packages).\n' "\${#packages[@]}"
+printf 'Aceris OS Live configuration validated (%d packages).\n' "${#packages[@]}"
