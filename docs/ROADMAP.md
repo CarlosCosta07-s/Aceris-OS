@@ -49,7 +49,17 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 
 **Critério de saída:** edição Alpha instalável em máquina de teste, com instalação e atualização repetíveis.
 
-## Fase 3 — Drivers e perfis de uso
+## Fase 3 — Drivers, periféricos e compatibilidade de programas
+
+- [x] Ampliar o manifesto base com microcode Intel/AMD, NetworkManager, BlueZ e perfis de energia.
+- [x] Criar perfis opcionais para impressão, digitalização, aceleração de vídeo e gestão térmica.
+- [x] Criar instalador de perfis com allowlist, sem instalar drivers aleatórios.
+- [x] Criar o Aceris PE Runtime em Rust para validar cabeçalhos PE e inspecionar executáveis sem executá-los.
+- [x] Integrar o comando `aceris-exe run` com Wine para executar o PE original sem conversão de arquivo.
+- [ ] Testar executáveis Windows GUI e console reais, x86 e x86-64, em ambientes limpos.
+- [ ] Evoluir um runtime Win32 próprio em módulos compatíveis e testáveis.
+
+## Fase 4 — Drivers e perfis de uso
 
 - [ ] Validar módulos e firmwares para as variantes físicas de Aspire 3 testadas.
 - [ ] Criar um mecanismo de diagnóstico antes de qualquer recomendação de driver.
@@ -63,7 +73,7 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 
 **Critério de saída:** perfis opcionais documentados e matriz de drivers validada, sem comprometer a instalação básica.
 
-## Fase 4 — Qualidade e primeira versão pública
+## Fase 5 — Qualidade e primeira versão pública
 
 - [ ] Testar instalação limpa e atualização em mais de um computador.
 - [ ] Verificar integridade e assinatura/checksum dos artefatos publicados.
