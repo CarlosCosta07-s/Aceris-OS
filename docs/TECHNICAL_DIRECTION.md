@@ -54,6 +54,7 @@ A política está detalhada em [DRIVER_SUPPORT.md](DRIVER_SUPPORT.md) e [ASPIRE_
 3. Usar os pacotes linux-firmware e as divisões de firmware do Ubuntu Resolute após validar dependências e tamanho.
 4. Para NVIDIA, oferecer fluxo opcional com ubuntu-drivers e pacotes oficiais Ubuntu assinados; não usar instaladores .run nem fontes DKMS não auditadas.
 5. Não alterar BIOS, RAID/RST/VMD, Secure Boot ou módulos do kernel automaticamente.
+6. Disponibilizar `aceris-drivers status` para inventário e `sudo aceris-drivers install-nvidia` para instalação NVIDIA com confirmação explícita.
 6. Se o dispositivo não for reconhecido, preservar o boot e registrar IDs/logs para investigação; nunca instalar driver aleatório.
 
 O script [../tools/collect-hardware-report.sh](../tools/collect-hardware-report.sh) captura um relatório local com DMI não sensível, IDs PCI/USB, modalias, drivers vinculados, CPU, memória e armazenamento. Não é um instalador de drivers. Revise os relatórios antes de compartilhá-los.
@@ -79,6 +80,7 @@ A criptografia TPM/FDE da versão 26.04 possui limitações de kernel/módulos d
 - `ubuntu-drivers-common` para descoberta/instalação assistida de drivers suportados.
 - `mesa-vulkan-drivers` e `vulkan-tools` para aceleração e diagnóstico Vulkan.
 - `pciutils`, `usbutils`, `lshw`, `dmidecode`, `rfkill`, `mokutil`, `fwupd`, `nvme-cli` e `smartmontools` para diagnóstico.
+- `aceris-drivers` para diagnóstico de vinculação de driver e instalação NVIDIA assistida.
 - O binário Rust `aceris-exe`, compilado durante a construção da ISO, para inspeção segura de PE e integração com o perfil Wine opcional.
 - Ferramentas de acessibilidade, idioma e configuração regional.
 - `xfce4-terminal` para abrir o relatório de hardware a partir do menu de aplicativos.
