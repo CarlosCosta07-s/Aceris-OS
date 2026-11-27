@@ -36,7 +36,10 @@ O firmware permanece vindo dos repositórios Ubuntu, com origem e licenças pró
 - `scripts/configure-live-build.sh`: configura o live-build no modo Ubuntu.
 - `scripts/build-live-iso.sh`: prepara overlays e gera a ISO.
 - `scripts/validate-live-config.sh`: valida manifesto, perfis opcionais, testes Rust e configuração live-build.
+- `scripts/aceris-drivers.sh`: diagnóstico de drivers e instalação NVIDIA após confirmação.
 - `profiles/features/`: conjuntos opcionais de pacotes para hardware/periféricos e compatibilidade Windows.
+- `aceris-features`: comando instalado em `/usr/bin` para adicionar um perfil opcional.
+- `aceris-drivers`: comando instalado em `/usr/bin` para diagnosticar e instalar o driver NVIDIA recomendado com confirmação.
 - `tools/aceris-pe/`: código Rust do Aceris PE Runtime.
 
 O ícone, o relatório de hardware, o instalador de perfis e o binário `aceris-exe` são copiados/compilados a partir das fontes do repositório durante a construção. Os arquivos de perfil são colocados em `/usr/share/aceris-os/profiles/features`.
