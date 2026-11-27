@@ -1,23 +1,25 @@
 # Aceris OS — Roadmap
 
-Este roteiro organiza o desenvolvimento em etapas verificáveis. As fases podem ser ajustadas conforme os testes; uma etapa só é considerada concluída quando seus critérios de aceitação forem atendidos.
+Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só é considerada concluída quando seus critérios de aceitação forem atendidos.
 
 ## Fase 0 — Definição e inventário
 
+- [x] Definir Ubuntu 26.04.1 LTS como base inicial.
+- [x] Definir o alvo inicial amd64 / x86-64.
 - [ ] Registrar o modelo completo do Acer Aspire 3.
-- [ ] Identificar o processador, GPU, controlador Wi-Fi, áudio e touchpad.
+- [ ] Identificar processador, GPU, Wi-Fi/Bluetooth, áudio e touchpad.
 - [ ] Identificar tipo, capacidade e saúde do armazenamento.
 - [ ] Confirmar UEFI, Secure Boot e possibilidade de inicialização por USB.
-- [ ] Definir o escopo da primeira edição: desktop x86-64.
-- [ ] Comparar a manutenção e as ferramentas de construção das bases candidatas.
-- [ ] Registrar as decisões técnicas em documentos curtos de arquitetura.
+- [ ] Aprovar o ambiente gráfico após comparação e protótipo.
+- [ ] Registrar decisões de arquitetura e política de suporte.
 
-**Critério de saída:** hardware de referência documentado e escolhas da primeira prova de conceito justificadas.
+**Critério de saída:** hardware de referência documentado e composição da primeira imagem decidida.
 
-## Fase 1 — Prova de conceito da base
+## Fase 1 — Prova de conceito Ubuntu
 
 - [ ] Preparar um ambiente de build limpo e documentado.
-- [ ] Construir uma imagem Live mínima usando pacotes oficiais da base escolhida.
+- [ ] Comparar ferramentas de construção de imagens Ubuntu e selecionar uma.
+- [ ] Construir uma imagem Live mínima baseada no Ubuntu 26.04.1 LTS.
 - [ ] Inicializar em UEFI a partir de USB.
 - [ ] Verificar vídeo, rede sem fio, áudio, touchpad, teclado e suspensão.
 - [ ] Medir memória em repouso, tempo de inicialização e espaço ocupado.
