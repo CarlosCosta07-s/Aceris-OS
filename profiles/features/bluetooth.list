@@ -1,0 +1,3 @@
+# Bluetooth UI and management on top of the kernel's btusb/adapter drivers.
+bluez
+blueman
