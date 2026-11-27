@@ -21,17 +21,20 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 
 ## Fase 1 — Prova de conceito Ubuntu
 
-- [ ] Preparar um ambiente de build limpo e documentado.
-- [ ] Comparar ferramentas de construção de imagens Ubuntu e selecionar uma.
-- [ ] Construir uma imagem Live mínima baseada no Ubuntu 26.04.1 LTS.
+- [x] Selecionar `live-build` em modo Ubuntu para a primeira prova de conceito.
+- [x] Criar manifesto inicial com Xubuntu Desktop Minimal, kernel genérico, `casper`, `linux-firmware`, firmware SOF e ferramentas de diagnóstico.
+- [x] Criar scripts para preparar o host, configurar o live-build e gerar a ISO.
+- [x] Adicionar CI para validar nomes de pacotes, scripts e configuração de imagem.
+- [ ] Construir a primeira imagem Live baseada no Ubuntu 26.04 LTS.
 - [ ] Inicializar em UEFI a partir de USB.
+- [ ] Confirmar que a sessão Live não altera o disco e ainda não possui instalador.
 - [ ] Executar o relatório de hardware e preencher a matriz do Aspire 3.
 - [ ] Verificar vídeo, rede sem fio, áudio, touchpad, teclado, webcam e suspensão.
 - [ ] Verificar módulos vinculados, firmware carregado e logs relevantes.
 - [ ] Medir memória em repouso, tempo de inicialização e espaço ocupado.
 - [ ] Validar atualização de pacotes e recuperação após uma atualização interrompida.
 
-**Critério de saída:** protótipo Live reproduzível, com resultados de hardware e limitações documentados.
+**Critério de saída:** ISO Live construída, boot UEFI verificado, sessão desktop iniciando e resultados de hardware/limitações documentados. A ISO inicial não será distribuída como instalador.
 
 ## Fase 2 — Aceris OS Alpha
 
