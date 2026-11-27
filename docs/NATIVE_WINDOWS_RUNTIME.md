@@ -26,7 +26,7 @@ Responsabilidades:
 - Distinguir PE32 e PE32+ e validar a coerência entre máquina e formato.
 - Ler a tabela de seções e conferir limites, alinhamentos, tamanhos e intervalos do arquivo.
 - Interpretar diretórios de dados usando `NumberOfRvaAndSizes` e `SizeOfOptionalHeader`, nunca assumindo que uma diretiva ou diretório existe.
-- Mapear RVAs para offsets de arquivo de forma verificada, sem confiar em nomes de seção.
+- Mapear RVAs para offsets de arquivo de forma verificada, sem confiar em nomes de seção. A primeira função `rva_to_file_offset` já cobre cabeçalhos e seções file-backed e rejeita intervalos que só existem na memória virtual.
 - Rejeitar truncamentos, overflow aritmético, tabelas sobrepostas inválidas e estruturas fora do arquivo.
 
 O inspetor lê as estruturas por I/O posicionado, sem carregar o payload inteiro em memória. A etapa atual valida o cabeçalho DOS/COFF/opcional, a coerência entre máquina e formato, a contagem e os limites da tabela de seções, alinhamentos, intervalos brutos e virtuais, `SizeOfHeaders`, `SizeOfImage`, ponto de entrada e a localização file-backed dos diretórios de dados. O diretório de certificado é tratado corretamente como offset de arquivo, não como RVA. Isso ainda não é um loader: as estruturas internas de imports, relocations, TLS, recursos e load configuration precisam de parsing próprio antes do mapeamento ou da execução.
