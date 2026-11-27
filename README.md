@@ -4,6 +4,8 @@
 
 O **Aceris OS** é um projeto comunitário independente em desenvolvimento. Seu objetivo é oferecer uma experiência Linux acessível, eficiente e bem integrada para uso diário, criação de software e jogos.
 
+![Ícone vetorial do Aceris OS](assets/branding/aceris-os.svg)
+
 A primeira edição terá como alvo computadores **x86-64**. O Acer Aspire 3 com 8 GB de RAM será uma das máquinas de referência, mas a compatibilidade ainda precisa ser validada na prática.
 
 > **Estado do projeto:** planejamento e prototipagem. Ainda não existe uma imagem ISO pronta para instalação. Não use este repositório como fonte de uma instalação de sistema operacional.
@@ -16,6 +18,7 @@ A primeira edição terá como alvo computadores **x86-64**. O Acer Aspire 3 com
 - Facilitar a instalação e configuração de jogos e tecnologias como Steam, Proton e Vulkan, respeitando as limitações de compatibilidade de cada jogo.
 - Priorizar atualizações de segurança, documentação clara e processos de build reproduzíveis.
 - Preservar a compatibilidade com componentes e ferramentas upstream sempre que possível.
+- Cobrir a maior variedade possível de hardware Acer Aspire 3 por detecção de componentes e IDs PCI/USB, sem assumir que todos os modelos são idênticos.
 
 ## Base e direção técnica
 
@@ -30,11 +33,31 @@ O Ubuntu 26.04 LTS recebe manutenção de segurança padrão até maio de 2031. 
 | Ambiente gráfico | Xfce — candidato, sujeito a protótipo e testes |
 | Gerenciamento de pacotes | APT / pacotes Ubuntu |
 | Kernel | Kernel Ubuntu, sem modificações próprias na primeira fase |
+| Firmware | Pacotes oficiais linux-firmware do Ubuntu, escolhidos por cobertura e tamanho |
+| Drivers NVIDIA | Ferramentas e pacotes oficiais Ubuntu, apenas quando detectados e autorizados |
 | Idioma principal | Português do Brasil |
 | Idioma adicional | Inglês |
 | Construção da ISO | Ferramenta reproduzível a selecionar e validar |
 
 O Aceris OS não pretende manter um kernel próprio nesta fase. A escolha final do ambiente gráfico, instalador, seleção de pacotes e ferramenta de construção da ISO depende da prova de conceito.
+
+## Identidade visual
+
+O ícone mantém a acerola vermelha e a folha verde do emulador Aceris, mas adiciona um halo e circuitos em azul/ciano e violeta para distinguir o sistema operacional.
+
+A arte é descrita em Rust e exportada como SVG vetorial autossuficiente:
+
+- Gerador: [tools/branding](tools/branding/)
+- Asset: [assets/branding/aceris-os.svg](assets/branding/aceris-os.svg)
+- Guia da marca: [docs/BRAND_IDENTITY.md](docs/BRAND_IDENTITY.md)
+
+## Hardware e drivers
+
+A estratégia de compatibilidade é documentada em [docs/DRIVER_SUPPORT.md](docs/DRIVER_SUPPORT.md), com uma matriz específica para a família Aspire 3 em [docs/ASPIRE_3_COMPATIBILITY.md](docs/ASPIRE_3_COMPATIBILITY.md).
+
+O script [tools/collect-hardware-report.sh](tools/collect-hardware-report.sh) coleta DMI, PCI/USB IDs, modalias, drivers vinculados e armazenamento a partir de uma sessão Linux Live. Ele não instala drivers e não coleta intencionalmente serial, UUID ou endereço MAC.
+
+A meta é ampliar a cobertura por componente. Compatibilidade de cada variante só será declarada depois de testes reais.
 
 ## Princípios do projeto
 
@@ -65,6 +88,9 @@ Pacotes, firmwares, drivers, temas e outros componentes de terceiros mantêm sua
 - [x] Licença inicial presente.
 - [x] Visão e princípios do projeto documentados.
 - [x] Ubuntu 26.04.1 LTS aprovado como base inicial.
+- [x] Identidade vetorial do sistema criada por gerador Rust.
+- [x] Estratégia inicial de drivers e matriz de compatibilidade documentadas.
+- [x] Script de inventário de hardware criado.
 - [ ] Inventário completo do hardware de referência.
 - [ ] Aprovar o ambiente gráfico após protótipo.
 - [ ] Selecionar e validar a ferramenta de construção da ISO.
