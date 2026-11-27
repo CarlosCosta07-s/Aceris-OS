@@ -51,9 +51,9 @@ grep -Fqx 'Exec=aceris-exe run %f' "$PE_DESKTOP_FILE" \
   || fail "PE launcher does not invoke Aceris PE Runtime"
 grep -Fqx 'Icon=aceris-os' "$PE_DESKTOP_FILE" \
   || fail "PE launcher does not use the Aceris OS icon"
-grep -Fqx 'application/vnd.microsoft.portable-executable=aceris-exe.desktop' "$MIME_APPS_FILE" \
+grep -Fqx 'application/vnd.microsoft.portable-executable=aceris-exe.desktop;' "$MIME_APPS_FILE" \
   || fail "Windows PE MIME association is missing"
-grep -Fqx 'application/x-ms-dos-executable=aceris-exe.desktop' "$MIME_APPS_FILE" \
+grep -Fqx 'application/x-ms-dos-executable=aceris-exe.desktop;' "$MIME_APPS_FILE" \
   || fail "DOS executable MIME association is missing"
 
 declare -A seen=()
