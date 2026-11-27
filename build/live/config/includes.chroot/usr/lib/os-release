@@ -1,0 +1,13 @@
+NAME="Aceris OS"
+PRETTY_NAME="Aceris OS 0.1.0 Live"
+ID=acerisos
+ID_LIKE="ubuntu debian"
+VERSION="0.1.0 Developer Preview"
+VERSION_ID="0.1.0"
+VERSION_CODENAME=resolute
+UBUNTU_CODENAME=resolute
+HOME_URL="https://github.com/CarlosCosta07-s/Aceris-OS"
+DOCUMENTATION_URL="https://github.com/CarlosCosta07-s/Aceris-OS/tree/main/docs"
+SUPPORT_URL="https://github.com/CarlosCosta07-s/Aceris-OS/issues"
+BUG_REPORT_URL="https://github.com/CarlosCosta07-s/Aceris-OS/issues"
+LOGO=aceris-os
