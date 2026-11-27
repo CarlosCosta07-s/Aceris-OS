@@ -236,10 +236,7 @@ fn validate_directory(
     Ok(())
 }
 
-fn parse_pe_reader<R: Read + Seek>(
-    reader: &mut R,
-    file_len: u64,
-) -> Result<PeInfo, String> {
+fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeInfo, String> {
     let dos_header = read_file_range(reader, file_len, 0, 64)?;
     if dos_header.get(0..2) != Some(b"MZ") {
         return Err("not a Windows PE file: missing DOS MZ signature".to_owned());
@@ -321,8 +318,7 @@ fn parse_pe_reader<R: Read + Seek>(
     if section_alignment < 0x1000 {
         if file_alignment != section_alignment {
             return Err(
-                "low-alignment PE images must use the same file and section alignment"
-                    .to_owned(),
+                "low-alignment PE images must use the same file and section alignment".to_owned(),
             );
         }
     } else if !(0x200..=0x1_0000).contains(&file_alignment) {
@@ -377,7 +373,9 @@ fn parse_pe_reader<R: Read + Seek>(
             let mapped_len = align_up(virtual_len, section_alignment)?;
             let virtual_end = range_end(va, mapped_len, "section virtual")?;
             if va < size_of_headers || virtual_end > size_of_image {
-                return Err(format!("section {index} exceeds the image or overlaps headers"));
+                return Err(format!(
+                    "section {index} exceeds the image or overlaps headers"
+                ));
             }
             if virtual_ranges
                 .iter()
@@ -459,8 +457,7 @@ fn parse_pe_reader<R: Read + Seek>(
 #[cfg(test)]
 fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
     let mut cursor = Cursor::new(bytes);
-    let file_len =
-        u64::try_from(bytes.len()).map_err(|_| "PE fixture is too large".to_owned())?;
+    let file_len = u64::try_from(bytes.len()).map_err(|_| "PE fixture is too large".to_owned())?;
     parse_pe_reader(&mut cursor, file_len)
 }
 
@@ -686,8 +683,7 @@ mod tests {
         let coff = pe + 4;
         data[coff..coff + 2].copy_from_slice(&machine.to_le_bytes());
         data[coff + 2..coff + 4].copy_from_slice(&1_u16.to_le_bytes());
-        data[coff + 16..coff + 18]
-            .copy_from_slice(&(optional_size as u16).to_le_bytes());
+        data[coff + 16..coff + 18].copy_from_slice(&(optional_size as u16).to_le_bytes());
         data[coff + 18..coff + 20].copy_from_slice(&characteristics.to_le_bytes());
 
         let optional = coff + 20;
@@ -773,7 +769,7 @@ mod tests {
     fn rejects_unknown_optional_header_magic() {
         let data = make_pe(0x8664, 0x9999, 2, 0x0002);
         assert!(parse_pe(&data).unwrap_err().contains("unsupported PE"));
-    } 
+    }
     #[test]
     fn inspect_path_reads_headers_of_large_pe_files() {
         use std::time::{SystemTime, UNIX_EPOCH};
@@ -856,7 +852,10 @@ mod tests {
         data.resize(0x600, 0);
         data[second..second + 40].copy_from_slice(&first_section);
         data[second + 20..second + 24].copy_from_slice(&0x0400_u32.to_le_bytes());
-        assert!(parse_pe(&data).unwrap_err().contains("overlaps another virtual section"));
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("overlaps another virtual section")
+        );
     }
-
 }
