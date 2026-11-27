@@ -1,5 +1,6 @@
 # Minimal desktop and Live boot environment.
 xubuntu-desktop-minimal
+xfce4-terminal
 casper
 linux-generic
 
