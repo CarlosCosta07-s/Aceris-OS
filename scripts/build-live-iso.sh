@@ -27,7 +27,7 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
   exit 1
 fi
 
-for tool in lb debootstrap xorriso mksquashfs grub-mkrescue; do
+for tool in lb debootstrap xorriso mksquashfs grub-mkrescue cargo rustc; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "Missing build tool: $tool. Run bash scripts/bootstrap-build-host.sh." >&2
     exit 127
@@ -58,6 +58,15 @@ install -D -m 0644 \
 install -D -m 0755 \
   "$ROOT_DIR/tools/collect-hardware-report.sh" \
   "$BUILD_DIR/config/includes.chroot/usr/lib/aceris-os/collect-hardware-report.sh"
+install -D -m 0755 \
+  "$ROOT_DIR/scripts/install-feature-profile.sh" \
+  "$BUILD_DIR/config/includes.chroot/usr/lib/aceris-os/install-feature-profile.sh"
+mkdir -p "$BUILD_DIR/config/includes.chroot/usr/share/aceris-os/profiles/features"
+cp -a "$ROOT_DIR/profiles/features/." "$BUILD_DIR/config/includes.chroot/usr/share/aceris-os/profiles/features/"
+cargo build --manifest-path "$ROOT_DIR/tools/aceris-pe/Cargo.toml" --release --locked
+install -D -m 0755 \
+  "$ROOT_DIR/tools/aceris-pe/target/release/aceris-exe" \
+  "$BUILD_DIR/config/includes.chroot/usr/bin/aceris-exe"
 
 cd "$BUILD_DIR"
 bash "$ROOT_DIR/scripts/configure-live-build.sh"
