@@ -412,8 +412,8 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
         });
     }
 
-    if entry_point != 0 {
-        if entry_point >= size_of_image
+    if entry_point != 0
+        && (entry_point >= size_of_image
             || !sections.iter().any(|section| {
                 let start = u64::from(section.virtual_address);
                 let raw_size = u64::from(section.raw_size);
@@ -427,10 +427,9 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
                 entry_point >= start
                     && entry_point < end
                     && section.characteristics & 0x2000_0000 != 0
-            })
-        {
-            return Err("PE entry point is not inside an executable section".to_owned());
-        }
+            }))
+    {
+        return Err("PE entry point is not inside an executable section".to_owned());
     }
 
     let mut directories = Vec::with_capacity(number_of_directories);
