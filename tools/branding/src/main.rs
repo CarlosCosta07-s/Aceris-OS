@@ -203,7 +203,7 @@ mod tests {
     #[test]
     fn operating_system_identity_is_distinct_from_the_emulator_icon() {
         assert!(ICON_SVG.contains("stroke=\"url(#frame)\""));
-        assert!(ICON_SVG.contains("circuit halo"));
+        assert!(ICON_SVG.contains("Linux-inspired penguin mascot"));
         assert!(ICON_SVG.contains("Aceris OS"));
     }
 }
