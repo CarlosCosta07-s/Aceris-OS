@@ -23,7 +23,7 @@
   <linearGradient id="aceris-mark" x1="0" y1="0" x2="0.92" y2="1">
     <stop offset="0" stop-color="#FF6B6B"/>
     <stop offset=".38" stop-color="#E5173F"/>
-    <stop offset=".72" stop-color="#B51C59"/>
+    <stop offset=".72" stop-color="#8E0A2B"/>
     <stop offset="1" stop-color="#71358F"/>
   </linearGradient>
   <linearGradient id="aceris-leaf" x1="0" y1="1" x2="1" y2="0">
