@@ -235,7 +235,7 @@ fn run_pe(path: &Path, arguments: &[OsString]) -> Result<ExitCode, String> {
         .arg("--version")
         .output()
         .map_err(|_| {
-            "Wine is not installed. Install the optional profile with: sudo bash scripts/install-feature-profile.sh windows-compat".to_owned()
+            "Wine is not installed. Install the optional profile with: aceris-features windows-compat".to_owned()
         })?;
 
     if !wine_version.status.success() {
