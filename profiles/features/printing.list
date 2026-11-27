@@ -1,0 +1,5 @@
+# Common Printing System and driverless USB printer support.
+cups
+cups-client
+ipp-usb
+printer-driver-all
