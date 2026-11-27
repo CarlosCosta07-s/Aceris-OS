@@ -1,101 +1,100 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg"
-     viewBox="0 0 1024 1024"
-     width="1024"
-     height="1024"
-     role="img"
-     aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="title description">
   <title id="title">Aceris OS</title>
-  <desc id="description">A red three-lobed acerola with a green leaf, surrounded by blue and violet circuit paths on a deep indigo background.</desc>
+  <desc id="description">Acerola emblem integrated with a friendly Linux-inspired penguin mascot, on an indigo tile with subtle circuit details.</desc>
   <defs>
     <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#17162F"/>
-      <stop offset="1" stop-color="#26143F"/>
+      <stop offset="0" stop-color="#111827"/>
+      <stop offset="1" stop-color="#211638"/>
     </linearGradient>
-    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#25C5F4"/>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22D3EE"/>
       <stop offset="1" stop-color="#8B5CF6"/>
     </linearGradient>
-    <radialGradient id="fruit" cx="38%" cy="30%" r="78%">
-      <stop offset="0" stop-color="#FF7775"/>
-      <stop offset=".46" stop-color="#E5173F"/>
-      <stop offset="1" stop-color="#8E0A2B"/>
+    <linearGradient id="penguin" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#30394B"/>
+      <stop offset="1" stop-color="#090D18"/>
+    </linearGradient>
+    <linearGradient id="belly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DCE6F2"/>
+    </linearGradient>
+    <radialGradient id="fruit" cx="36%" cy="28%" r="78%">
+      <stop offset="0" stop-color="#FF8582"/>
+      <stop offset=".48" stop-color="#F01E49"/>
+      <stop offset="1" stop-color="#A90932"/>
     </radialGradient>
     <linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#2E8B3E"/>
-      <stop offset="1" stop-color="#86D95F"/>
+      <stop offset="0" stop-color="#258344"/>
+      <stop offset="1" stop-color="#8BE36A"/>
     </linearGradient>
-    <radialGradient id="halo">
-      <stop offset=".68" stop-color="#25C5F4" stop-opacity="0"/>
-      <stop offset=".88" stop-color="#25C5F4" stop-opacity=".13"/>
-      <stop offset="1" stop-color="#8B5CF6" stop-opacity=".28"/>
+    <radialGradient id="glow">
+      <stop offset=".55" stop-color="#22D3EE" stop-opacity="0"/>
+      <stop offset="1" stop-color="#8B5CF6" stop-opacity=".24"/>
     </radialGradient>
   </defs>
 
-  <!-- Rounded-square desktop/system tile. -->
+  <!-- Desktop icon tile -->
   <rect x="24" y="24" width="976" height="976" rx="224" fill="url(#background)"/>
-  <rect x="28" y="28" width="968" height="968" rx="220"
-        fill="none" stroke="url(#frame)" stroke-opacity=".22" stroke-width="8"/>
-  <circle cx="512" cy="520" r="382" fill="url(#halo)"/>
+  <rect x="29" y="29" width="966" height="966" rx="220" fill="none" stroke="url(#edge)" stroke-width="8" stroke-opacity=".42"/>
+  <circle cx="512" cy="510" r="390" fill="url(#glow)"/>
 
-  <!-- A restrained circuit halo, kept behind the familiar fruit mark. -->
-  <circle cx="512" cy="520" r="340" fill="none"
-          stroke="url(#frame)" stroke-opacity=".48" stroke-width="10"/>
-  <circle cx="512" cy="520" r="306" fill="none"
-          stroke="#8B5CF6" stroke-opacity=".18" stroke-width="3"
-          stroke-dasharray="5 20"/>
-  <g fill="none" stroke="url(#frame)" stroke-width="12"
-     stroke-linecap="round" stroke-linejoin="round" opacity=".78">
-    <path d="M197 466h84q34 0 34 34v30q0 34 34 34h20"/>
-    <path d="M827 466h-84q-34 0-34 34v30q0 34-34 34h-20"/>
-    <path d="M512 180v54q0 34-34 58l-22 16"/>
-    <path d="M512 860v-50q0-34 34-58l22-16"/>
+  <!-- Subtle Linux/technology orbit -->
+  <circle cx="512" cy="510" r="352" fill="none" stroke="url(#edge)" stroke-width="9" stroke-opacity=".48"/>
+  <g fill="none" stroke="url(#edge)" stroke-width="11" stroke-linecap="round" opacity=".78">
+    <path d="M174 470h64q28 0 28 28v30"/>
+    <path d="M850 470h-64q-28 0-28 28v30"/>
+    <path d="M512 158v50q0 28-28 48l-20 14"/>
+    <path d="M512 862v-42q0-28 28-48l20-14"/>
   </g>
-  <g fill="#17162F" stroke="url(#frame)" stroke-width="10">
-    <circle cx="197" cy="466" r="20"/>
-    <circle cx="827" cy="466" r="20"/>
-    <circle cx="512" cy="180" r="20"/>
-    <circle cx="512" cy="860" r="20"/>
+  <g fill="#111827" stroke="url(#edge)" stroke-width="10">
+    <circle cx="174" cy="470" r="18"/>
+    <circle cx="850" cy="470" r="18"/>
+    <circle cx="512" cy="158" r="18"/>
+    <circle cx="512" cy="862" r="18"/>
   </g>
 
-  <!-- Soft ground shadow. -->
-  <ellipse cx="512" cy="820" rx="232" ry="30" fill="#080713" opacity="0.36"/>
-
-  <!-- The three-lobed acerola silhouette is the visual link to Aceris. -->
+  <!-- Linux-inspired penguin mascot silhouette -->
   <g>
-    <circle cx="430" cy="548" r="190" fill="#7A0A26" opacity=".2" transform="translate(0 12)"/>
-    <circle cx="594" cy="548" r="190" fill="#7A0A26" opacity=".2" transform="translate(0 12)"/>
-    <circle cx="512" cy="660" r="190" fill="#7A0A26" opacity=".2" transform="translate(0 12)"/>
+    <!-- Flippers -->
+    <path d="M330 490c-88 38-133 142-112 251 10 53 40 89 76 90 36 1 57-41 61-93l28-188Z" fill="#111827" stroke="#3B465A" stroke-width="9"/>
+    <path d="M694 490c88 38 133 142 112 251-10 53-40 89-76 90-36 1-57-41-61-93l-28-188Z" fill="#111827" stroke="#3B465A" stroke-width="9"/>
+    <!-- Head and body -->
+    <path d="M512 205c-156 0-260 121-260 300v218c0 151 105 231 260 231s260-80 260-231V505c0-179-104-300-260-300Z" fill="url(#penguin)" stroke="#46536B" stroke-width="12"/>
+    <!-- White face and belly -->
+    <path d="M512 278c-112 0-183 87-183 218v223c0 112 70 171 183 171s183-59 183-171V496c0-131-71-218-183-218Z" fill="url(#belly)"/>
+    <!-- Eyes -->
+    <ellipse cx="444" cy="330" rx="34" ry="43" fill="#FFFFFF"/>
+    <ellipse cx="580" cy="330" rx="34" ry="43" fill="#FFFFFF"/>
+    <ellipse cx="451" cy="339" rx="13" ry="19" fill="#111827"/>
+    <ellipse cx="587" cy="339" rx="13" ry="19" fill="#111827"/>
+    <!-- Beak -->
+    <path d="M476 390q36-30 72 0l-36 45Z" fill="#F59E0B" stroke="#D97706" stroke-width="6" stroke-linejoin="round"/>
+    <!-- Feet -->
+    <path d="M390 900q-56 2-75 38 57 25 132 2l12-28Z" fill="#F59E0B"/>
+    <path d="M634 900q56 2 75 38-57 25-132 2l-12-28Z" fill="#F59E0B"/>
+  </g>
 
-    <circle cx="430" cy="540" r="190" fill="url(#fruit)"/>
-    <circle cx="594" cy="540" r="190" fill="url(#fruit)"/>
-    <circle cx="512" cy="650" r="190" fill="url(#fruit)"/>
-
-    <!-- Natural creases preserve the three-lobed fruit reading at small sizes. -->
-    <g fill="none" stroke="#780A28" stroke-width="10"
-       stroke-linecap="round" opacity=".36">
-      <path d="M512 384c-12 82-12 156 0 220"/>
-      <path d="M512 604c-72 20-142 60-200 112"/>
-      <path d="M512 604c72 20 142 60 200 112"/>
+  <!-- Aceris identity: the original red acerola becomes the mascot's chest emblem -->
+  <g>
+    <circle cx="440" cy="594" r="132" fill="#8D092D"/>
+    <circle cx="584" cy="594" r="132" fill="#8D092D"/>
+    <circle cx="512" cy="681" r="132" fill="#8D092D"/>
+    <circle cx="440" cy="582" r="132" fill="url(#fruit)"/>
+    <circle cx="584" cy="582" r="132" fill="url(#fruit)"/>
+    <circle cx="512" cy="669" r="132" fill="url(#fruit)"/>
+    <g fill="none" stroke="#8E0A2B" stroke-width="8" stroke-linecap="round" opacity=".45">
+      <path d="M512 462c-9 57-9 113 0 164"/>
+      <path d="M512 626c-49 16-96 42-145 81"/>
+      <path d="M512 626c49 16 96 42 145 81"/>
     </g>
-
-    <!-- Crisp highlights; kept simple for icon-size legibility. -->
-    <ellipse cx="365" cy="476" rx="58" ry="98"
-             transform="rotate(28 365 476)" fill="#FFF" opacity=".28"/>
-    <circle cx="458" cy="390" r="15" fill="#FFF" opacity=".42"/>
+    <ellipse cx="398" cy="542" rx="37" ry="65" transform="rotate(28 398 542)" fill="#FFFFFF" opacity=".3"/>
+    <circle cx="468" cy="477" r="10" fill="#FFFFFF" opacity=".5"/>
   </g>
 
-  <!-- Stem, leaf and calyx retain the original Aceris color language. -->
-  <path d="M512 414c-4-72 19-130 72-178"
-        fill="none" stroke="#5E8B2F" stroke-width="24" stroke-linecap="round"/>
-  <path d="M572 252c34-88 150-114 264-70-15 104-130 156-264 70Z"
-        fill="url(#leaf)"/>
-  <path d="M586 251c76-24 156-42 224-61"
-        fill="none" stroke="#1F5E2B" stroke-width="8"
-        stroke-linecap="round" opacity=".56"/>
-  <g fill="#3E8E3A">
-    <ellipse cx="512" cy="414" rx="48" ry="18"/>
-    <ellipse cx="480" cy="424" rx="32" ry="12" transform="rotate(-20 480 424)"/>
-    <ellipse cx="544" cy="424" rx="32" ry="12" transform="rotate(20 544 424)"/>
-  </g>
+  <!-- Green leaf and stem -->
+  <path d="M512 470c-2-44 13-81 48-111" fill="none" stroke="#4B8D3B" stroke-width="17" stroke-linecap="round"/>
+  <path d="M552 363c29-70 119-91 208-55-13 81-103 121-208 55Z" fill="url(#leaf)"/>
+  <path d="M565 361c60-18 119-34 177-47" fill="none" stroke="#286A38" stroke-width="7" stroke-linecap="round" opacity=".65"/>
+  <path d="M512 467q-28-24-56 0 28 22 56 0 28 22 56 0-28-24-56 0Z" fill="#368B43"/>
 </svg>
