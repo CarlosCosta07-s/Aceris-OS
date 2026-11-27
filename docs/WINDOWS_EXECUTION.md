@@ -16,6 +16,12 @@ O Ubuntu 26.04 publica Wine 10, `wine64`, `wine32`, `wine-binfmt` e `winetricks`
 - O launcher de desktop associa arquivos PE ao Aceris PE Runtime.
 - Os testes verificam PE32, PE32+, arquitetura x86/x86-64, subsistema, DLL, assinatura inválida e arquivos truncados.
 
+## Leitura segura do arquivo PE
+
+A inspeção de arquivos agora usa leitura posicionada: o runtime consulta o cabeçalho DOS, a assinatura PE, o cabeçalho COFF e o cabeçalho opcional. Ele não carrega todo o payload do executável para descobrir arquitetura e subsistema. Isso reduz o consumo de memória diante de arquivos muito grandes e permite rejeitar offsets fora dos limites do arquivo antes de ler as estruturas.
+
+Essa melhoria não equivale a validar toda a imagem PE. A tabela de seções, os diretórios de importação, as relocations, TLS e demais estruturas ainda precisam de validação própria antes que um loader Aceris possa mapear ou executar a imagem.
+
 O runtime recusa DLLs, drivers de kernel Windows e binários EFI. Eles não são aplicativos Windows de usuário que possam ser tratados como um EXE comum.
 
 ## Instalar suporte a programas Windows
@@ -50,11 +56,9 @@ Os tipos MIME PE são associados ao arquivo `aceris-exe.desktop`, que chama `ace
 
 ## Caminho para um runtime nativo próprio
 
-1. **PE loader:** fortalecer análise, validação, arquitetura, formato e resolução de imports.
-2. **Win32 userspace:** implementar gradualmente um subconjunto de APIs para console, filesystem, processos, sincronização e registry.
-3. **GUI:** evoluir User32/GDI, janelas, eventos, fontes e integração com Xfce/Wayland.
-4. **Multimídia e gráficos:** avaliar Direct3D, DirectSound, codecs e APIs de entrada.
-5. **Compatibilidade:** usar testes de conformidade e programas de referência; não declarar suporte pela simples abertura do processo.
+A arquitetura, os critérios de aceitação e a sequência dos marcos estão em [NATIVE_WINDOWS_RUNTIME.md](NATIVE_WINDOWS_RUNTIME.md). O trabalho começa com um validador PE completo para x86-64, depois mapeamento e relocations, um runtime de console com APIs controladas e, somente então, GUI, multimídia e gráficos. Nenhuma etapa deverá chamar o entry point antes de verificar a imagem e resolver suas dependências.
+
+O backend Wine permanece opcional e separado. Ele não será apresentado como execução nativa do Aceris.
 
 A etapa inicial do repositório **não implementa uma ABI Windows própria**. Ela cria uma ferramenta Aceris nativa em Rust para inspecionar PE e integrar o Wine sem conversão. Um runtime Win32 completo próprio é um projeto de longo prazo, de grande dimensão.
 
