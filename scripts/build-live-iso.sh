@@ -3,12 +3,12 @@
 # The first image boots a Live desktop; it intentionally has no installer.
 set -Eeuo pipefail
 
-ROOT_DIR="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$ROOT_DIR/.build/aceris-live"
-OUTPUT_DIR="\${ACERIS_OUTPUT_DIR:-$ROOT_DIR/dist}"
+OUTPUT_DIR="${ACERIS_OUTPUT_DIR:-$ROOT_DIR/dist}"
 VERSION_FILE="$ROOT_DIR/build/live/VERSION"
 
-if [[ "\${EUID}" -ne 0 ]]; then
+if [[ "${EUID}" -ne 0 ]]; then
   if ! command -v sudo >/dev/null 2>&1; then
     echo "The live-build image stage needs root; install sudo or run as root." >&2
     exit 1
@@ -86,7 +86,7 @@ install -m 0644 "$ISO_PATH" "$OUTPUT_DIR/$ISO_NAME"
   } > "$ISO_NAME.build-info.txt"
 )
 
-if [[ -n "\${SUDO_UID:-}" && -n "\${SUDO_GID:-}" ]]; then
+if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
   chown -R "$SUDO_UID:$SUDO_GID" "$OUTPUT_DIR" "$BUILD_DIR"
 fi
 
