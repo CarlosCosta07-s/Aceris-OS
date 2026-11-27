@@ -78,6 +78,7 @@ A criptografia TPM/FDE da versão 26.04 possui limitações de kernel/módulos d
 - `mesa-vulkan-drivers` e `vulkan-tools` para aceleração e diagnóstico Vulkan.
 - `pciutils`, `usbutils`, `lshw`, `dmidecode`, `rfkill`, `mokutil`, `fwupd`, `nvme-cli` e `smartmontools` para diagnóstico.
 - Ferramentas de acessibilidade, idioma e configuração regional.
+- `xfce4-terminal` para abrir o relatório de hardware a partir do menu de aplicativos.
 - Navegador e utilitários essenciais selecionados após avaliação de tamanho, segurança e manutenção.
 
 Ferramentas de desenvolvimento, Android SDK, Steam, Proton, Lutris e Blender não devem ser instalados todos por padrão. Devem ser oferecidos como perfis ou instalações opcionais para evitar consumir espaço e memória desnecessariamente.
@@ -99,7 +100,7 @@ Critérios obrigatórios:
 2. Entradas e versões de pacotes documentadas.
 3. Saída reproduzível ou, no mínimo, auditável.
 4. Integridade verificável por checksum.
-5. Testes de boot UEFI e instalação em máquina virtual antes de testes físicos.
+5. Testes de boot UEFI e sessão Live em máquina virtual antes de testes físicos; o protótipo atual não contém instalador.
 6. Processo seguro de atualização e recuperação.
 
 A Canonical documenta a construção de imagens Ubuntu por meio de `ubuntu-cdimage`, `livecd-rootfs` e `live-build`. Aceris OS usa localmente o modo Ubuntu de `live-build` para a prova de conceito; isso não significa que o projeto tenha acesso ou esteja integrado ao pipeline oficial Ubuntu. O primeiro build é auditável, mas ainda não bit a bit reproduzível: o manifesto usa os repositórios atuais `resolute`, sem snapshot de versões fixado.
