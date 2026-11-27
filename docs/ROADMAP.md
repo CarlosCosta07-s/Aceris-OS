@@ -60,7 +60,13 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Criar o Aceris PE Runtime em Rust para validar cabeçalhos PE e inspecionar executáveis sem executá-los.
 - [x] Integrar o comando `aceris-exe run` com Wine para executar o PE original sem conversão de arquivo.
 - [ ] Testar executáveis Windows GUI e console reais, x86 e x86-64, em ambientes limpos.
-- [ ] Evoluir um runtime Win32 próprio em módulos compatíveis e testáveis.
+- [x] Alterar a inspeção PE para ler apenas os cabeçalhos com I/O posicionado, sem carregar o payload inteiro; adicionar teste com arquivo esparso grande e offset truncado.
+- [ ] Executar e validar no CI os testes do parser PE com as novas regressões.
+- [ ] Implementar validação da tabela de seções, alinhamentos, diretórios de dados e mapeamento RVA/offset.
+- [ ] Implementar mapeamento seguro de PE32+ x86-64, proteções de páginas e relocations suportadas.
+- [ ] Resolver imports por uma lista controlada de bibliotecas Win32 implementadas pelo Aceris.
+- [ ] Criar runtime mínimo de console x86-64 sem Wine, com processos, arquivos, memória, threads e sincronização.
+- [ ] Evoluir um runtime Win32 próprio em módulos compatíveis e testáveis, conforme [NATIVE_WINDOWS_RUNTIME.md](NATIVE_WINDOWS_RUNTIME.md).
 
 ## Fase 4 — Drivers e perfis de uso
 
