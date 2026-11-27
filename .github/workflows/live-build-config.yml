@@ -1,0 +1,40 @@
+name: Live image configuration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "build/live/**"
+      - "scripts/**"
+      - "tools/collect-hardware-report.sh"
+      - ".github/workflows/live-build-config.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Ubuntu Live build configuration
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v5
+
+      - name: Install Live build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            live-build \
+            debootstrap \
+            xorriso \
+            squashfs-tools \
+            grub-pc-bin \
+            grub-efi-amd64-bin \
+            mtools \
+            dosfstools \
+            rsync
+
+      - name: Validate package manifest and scripts
+        run: |
+          sudo bash scripts/validate-live-config.sh --check-packages --check-live-build
