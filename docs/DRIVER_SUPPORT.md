@@ -44,7 +44,7 @@ A tabela é um **mapa de investigação**, não uma declaração de que cada dri
 
 ## 4. Firmware e pacotes Ubuntu 26.04
 
-A série Ubuntu 26.04 (Resolute) divide o firmware em pacotes por famílias de hardware. Entre os nomes publicados estão:
+A série Ubuntu 26.04 (Resolute) divide o firmware em pacotes por famílias de hardware. O primeiro protótipo usa o metapacote oficial `linux-firmware`, que depende dos pacotes segmentados para disponibilizar ampla cobertura. A edição final poderá medir e otimizar essa seleção depois de validar as variantes Aspire. Entre os nomes publicados estão:
 
 - linux-firmware-intel-wireless
 - linux-firmware-intel-graphics
