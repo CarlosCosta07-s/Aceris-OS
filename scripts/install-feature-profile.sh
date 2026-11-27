@@ -18,7 +18,11 @@ case "$PROFILE" in
     ;;
 esac
 
-PROFILE_FILE="$ROOT_DIR/profiles/features/$PROFILE.list"
+PROFILE_DIR="${ACERIS_PROFILE_DIR:-/usr/share/aceris-os/profiles/features}"
+if [[ ! -d "$PROFILE_DIR" ]]; then
+  PROFILE_DIR="$ROOT_DIR/profiles/features"
+fi
+PROFILE_FILE="$PROFILE_DIR/$PROFILE.list"
 [[ -s "$PROFILE_FILE" ]] || {
   echo "Feature profile is missing: $PROFILE_FILE" >&2
   exit 1
