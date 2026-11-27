@@ -61,6 +61,12 @@ install -D -m 0755 \
 install -D -m 0755 \
   "$ROOT_DIR/scripts/install-feature-profile.sh" \
   "$BUILD_DIR/config/includes.chroot/usr/lib/aceris-os/install-feature-profile.sh"
+install -D -m 0755 \
+  "$ROOT_DIR/scripts/install-feature-profile.sh" \
+  "$BUILD_DIR/config/includes.chroot/usr/bin/aceris-features"
+install -D -m 0755 \
+  "$ROOT_DIR/scripts/aceris-drivers.sh" \
+  "$BUILD_DIR/config/includes.chroot/usr/bin/aceris-drivers"
 mkdir -p "$BUILD_DIR/config/includes.chroot/usr/share/aceris-os/profiles/features"
 cp -a "$ROOT_DIR/profiles/features/." "$BUILD_DIR/config/includes.chroot/usr/share/aceris-os/profiles/features/"
 cargo build --manifest-path "$ROOT_DIR/tools/aceris-pe/Cargo.toml" --release --locked
