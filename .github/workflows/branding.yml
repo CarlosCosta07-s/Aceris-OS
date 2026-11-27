@@ -35,7 +35,16 @@ jobs:
         run: cargo run --manifest-path tools/branding/Cargo.toml --locked -- --check
 
       - name: Validate generated SVG XML
-        run: python3 -c 'import xml.etree.ElementTree as ET; ET.parse("assets/branding/aceris-os.svg")'
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          for path in (
+              "assets/branding/aceris-os.svg",
+              "assets/branding/aceris-os-banner.svg",
+          ):
+              ET.parse(path)
+              print(f"validated {path}")
+          PY
 
       - name: Check hardware report shell syntax
         run: bash -n tools/collect-hardware-report.sh
