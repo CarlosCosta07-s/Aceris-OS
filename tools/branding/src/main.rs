@@ -23,7 +23,7 @@ const MARK_DEFS: &str = r##"
   <linearGradient id="aceris-mark" x1="0" y1="0" x2="0.92" y2="1">
     <stop offset="0" stop-color="#FF6B6B"/>
     <stop offset=".38" stop-color="#E5173F"/>
-    <stop offset=".72" stop-color="#B51C59"/>
+    <stop offset=".72" stop-color="#8E0A2B"/>
     <stop offset="1" stop-color="#71358F"/>
   </linearGradient>
   <linearGradient id="aceris-leaf" x1="0" y1="1" x2="1" y2="0">
@@ -243,7 +243,10 @@ fn write_or_check(root: &Path, path: &str, contents: &str, check: bool) -> io::R
         if actual != contents {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!("{} is out of date; run the branding generator", target.display()),
+                format!(
+                    "{} is out of date; run the branding generator",
+                    target.display()
+                ),
             ));
         }
         println!("verified {}", target.display());
@@ -314,7 +317,7 @@ mod tests {
 
     #[test]
     fn mark_preserves_aceris_red_purple_and_green_palette() {
-        for colour in ["#FF6B6B", "#E5173F", "#8E0A2B", "#2E8B3E", "#86D95F"] {
+        for colour in ["#FF6B6B", "#E5173F", "#8E0A2B", "#71358F", "#2E8B3E", "#86D95F"] {
             assert!(MARK_DEFS.contains(colour), "missing brand colour {colour}");
         }
     }
