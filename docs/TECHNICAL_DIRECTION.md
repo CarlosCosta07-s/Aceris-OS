@@ -1,6 +1,6 @@
 # Direção técnica — Aceris OS
 
-**Estado:** Ubuntu 26.04.1 LTS aprovado como base. Os demais componentes da imagem inicial continuam sujeitos a prototipagem.
+**Estado:** Ubuntu 26.04.1 LTS aprovado como base. O ícone vetorial e a estratégia inicial de compatibilidade já estão no repositório; a imagem de sistema ainda depende de prototipagem.
 
 ## 1. Base aprovada
 
@@ -41,7 +41,32 @@ Ainda precisamos registrar:
 
 Não definir requisitos mínimos finais apenas com base nos 8 GB de RAM.
 
-## 4. Componentes da primeira imagem
+## 4. Estratégia de drivers para a família Aspire 3
+
+O nome comercial Aspire 3 cobre diferentes gerações e configurações. A Acer publica, por exemplo, opções Intel, Atheros e Realtek de WLAN/Bluetooth para algumas variantes A315-34 e opções de GPU AMD RX 640/RX 625, WLAN e touchpads diferentes para A315-23G. Esses catálogos demonstram variações de componentes; não provam compatibilidade Linux e não devem ser usados como uma lista de drivers Windows a instalar.
+
+A política está detalhada em [DRIVER_SUPPORT.md](DRIVER_SUPPORT.md) e [ASPIRE_3_COMPATIBILITY.md](ASPIRE_3_COMPATIBILITY.md).
+
+### Regras de implementação
+
+1. Detectar componentes por DMI, PCI/USB IDs, modalias e driver efetivamente vinculado.
+2. Usar módulos upstream do kernel Ubuntu para Intel, AMD, Realtek, Atheros/Qualcomm, MediaTek, Broadcom e periféricos quando suportados.
+3. Usar os pacotes linux-firmware e as divisões de firmware do Ubuntu Resolute após validar dependências e tamanho.
+4. Para NVIDIA, oferecer fluxo opcional com ubuntu-drivers e pacotes oficiais Ubuntu assinados; não usar instaladores .run nem fontes DKMS não auditadas.
+5. Não alterar BIOS, RAID/RST/VMD, Secure Boot ou módulos do kernel automaticamente.
+6. Se o dispositivo não for reconhecido, preservar o boot e registrar IDs/logs para investigação; nunca instalar driver aleatório.
+
+O script [../tools/collect-hardware-report.sh](../tools/collect-hardware-report.sh) captura um relatório local com DMI não sensível, IDs PCI/USB, modalias, drivers vinculados, CPU, memória e armazenamento. Não é um instalador de drivers. Revise os relatórios antes de compartilhá-los.
+
+### Firmware e Secure Boot
+
+Ubuntu 26.04 divide o firmware Linux em pacotes por famílias de dispositivos, incluindo Intel wireless/graphics, AMD graphics, Realtek, Qualcomm wireless, MediaTek e Broadcom wireless. O manifesto da ISO deverá decidir entre o metapacote e os subconjuntos depois de medir cobertura e tamanho.
+
+O mecanismo ubuntu-drivers é o caminho suportado pelo Ubuntu para selecionar drivers NVIDIA e, por padrão, usa módulos pré-compilados/assinados apropriados ao Secure Boot. A instalação de driver proprietário deve ser transparente e opcional.
+
+A criptografia TPM/FDE da versão 26.04 possui limitações de kernel/módulos descritas nas notas oficiais, inclusive cenários envolvendo VMD. Não ativar esse modo por padrão até testar o armazenamento e a recuperação nas variantes-alvo.
+
+## 5. Componentes da primeira imagem
 
 **Apenas candidatos; nenhuma ISO foi construída ainda.**
 
@@ -49,12 +74,22 @@ Não definir requisitos mínimos finais apenas com base nos 8 GB de RAM.
 - NetworkManager para conexões.
 - PipeWire/PulseAudio conforme a composição suportada pela base.
 - Mesa e drivers fornecidos pela base Ubuntu, quando aplicáveis.
+- Firmware Ubuntu necessário aos adaptadores detectados ou à compatibilidade Live planejada.
+- Ferramentas de diagnóstico PCI/USB e relatório de hardware.
 - Ferramentas de acessibilidade, idioma e configuração regional.
 - Navegador e utilitários essenciais selecionados após avaliação de tamanho, segurança e manutenção.
 
 Ferramentas de desenvolvimento, Android SDK, Steam, Proton, Lutris e Blender não devem ser instalados todos por padrão. Devem ser oferecidos como perfis ou instalações opcionais para evitar consumir espaço e memória desnecessariamente.
 
-## 5. Construção da ISO
+## 6. Identidade e integração do ícone
+
+O ícone do sistema preserva a acerola vermelha e a folha verde do emulador Aceris, acrescentando halo/circuitos ciano e violeta próprios do sistema operacional.
+
+A fonte canônica é [tools/branding/src/main.rs](../tools/branding/src/main.rs), que gera [assets/branding/aceris-os.svg](../assets/branding/aceris-os.svg). A arte é SVG autossuficiente e não baixa fontes, imagens ou recursos externos.
+
+A integração desktop futura deverá instalar o ícone no tema hicolor em scalable/apps com o nome aceris-os. Os arquivos .desktop deverão referenciar Icon=aceris-os. Testes automatizados verificam a geração e a consistência do asset.
+
+## 7. Construção da ISO
 
 Ainda não foi escolhida a ferramenta de geração da imagem.
 
@@ -68,21 +103,26 @@ Critérios obrigatórios:
 
 A infraestrutura oficial de imagens Ubuntu utiliza componentes como ubuntu-cdimage, Launchpad e live-build. Isso serve como referência arquitetural, mas não significa que o Aceris OS já tenha acesso ou esteja integrado ao pipeline oficial Ubuntu.
 
-## 6. Critérios para aprovar a primeira imagem
+## 8. Critérios para aprovar a primeira imagem
 
 - Inicialização Live em UEFI.
 - Instalação limpa em disco de teste.
-- Wi-Fi, áudio, vídeo, teclado, touchpad e suspensão funcionais no Acer Aspire 3.
+- Wi-Fi, áudio, vídeo, teclado, touchpad e suspensão funcionais no Acer Aspire 3 testado.
 - Atualização completa sem quebrar o sistema.
 - Medição de RAM em repouso, tempo de inicialização e espaço ocupado.
 - Verificação de integridade dos artefatos.
 - Build documentado e repetível.
+- Matriz de compatibilidade preenchida para cada variante testada.
 
-## 7. Referências oficiais
+## 9. Referências oficiais
 
 - [Ubuntu — lista de versões e ciclo de suporte](https://ubuntu.com/project/docs/release-team/list-of-releases/)
 - [Ubuntu 26.04 LTS — notas oficiais](https://documentation.ubuntu.com/release-notes/26.04/)
 - [Ubuntu — ciclo de lançamento e manutenção](https://ubuntu.com/about/release-cycle)
+- [Ubuntu — instalação oficial de drivers NVIDIA](https://ubuntu.com/desktop/docs/en/latest/how-to/graphics/install-nvidia-drivers/)
+- [Ubuntu 26.04 — pacotes linux-firmware](https://packages.ubuntu.com/resolute/linux-firmware)
+- [Linux kernel — Driver Binding](https://docs.kernel.org/driver-api/driver-model/binding.html)
+- [Linux kernel — PCI IDs e drivers](https://docs.kernel.org/PCI/pci.html)
 - [Xubuntu 26.04 — anúncio e ciclo de suporte](https://xubuntu.org/news/xubuntu-26-04-released/)
 - [Xfce — site oficial](https://www.xfce.org/)
 - [Ubuntu — processo de construção de imagens](https://ubuntu.com/project/docs/how-ubuntu-is-made/processes/image-builds/)
