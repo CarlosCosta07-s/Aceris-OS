@@ -91,6 +91,13 @@ if command -v rfkill >/dev/null 2>&1; then
   rfkill list || true
 fi
 
+section "VIDEO ACCELERATION (VA-API)"
+if command -v vainfo >/dev/null 2>&1; then
+  vainfo 2>&1 || true
+else
+  echo "vainfo is not installed. Add the optional media-acceleration profile to inspect VA-API."
+fi
+
 section "NVIDIA RECOMMENDATION (READ ONLY)"
 if command -v ubuntu-drivers >/dev/null 2>&1; then
   ubuntu-drivers devices || true
