@@ -2,10 +2,13 @@ use std::{
     env,
     ffi::OsString,
     fs::File,
-    io::{Cursor, Read, Seek, SeekFrom},
+    io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     process::{Command, ExitCode},
 };
+
+#[cfg(test)]
+use std::io::Cursor;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Machine {
@@ -124,6 +127,7 @@ fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, String> {
 
 #[derive(Debug, Clone, Copy)]
 struct PeSection {
+    virtual_size: u32,
     virtual_address: u32,
     raw_size: u32,
     characteristics: u32,
@@ -150,6 +154,26 @@ fn range_end(start: u64, size: u64, label: &str) -> Result<u64, String> {
     start
         .checked_add(size)
         .ok_or_else(|| format!("{label} range overflow"))
+}
+
+fn section_contains_file_backed_range(section: &PeSection, address: u64, size: u64) -> bool {
+    let start = u64::from(section.virtual_address);
+    let raw_size = u64::from(section.raw_size);
+    let virtual_size = if section.virtual_size == 0 {
+        raw_size
+    } else {
+        u64::from(section.virtual_size)
+    };
+    let file_backed_virtual_size = raw_size.min(virtual_size);
+
+    let Some(end) = address.checked_add(size) else {
+        return false;
+    };
+    let Some(section_end) = start.checked_add(file_backed_virtual_size) else {
+        return false;
+    };
+
+    address >= start && end <= section_end
 }
 
 fn validate_directory(
@@ -184,11 +208,9 @@ fn validate_directory(
         }
         if index == 8 {
             // IMAGE_DIRECTORY_ENTRY_GLOBALPTR is a single RVA and has no size.
-            let mapped = sections.iter().any(|section| {
-                let start = u64::from(section.virtual_address);
-                let raw_end = start + u64::from(section.raw_size);
-                address >= start && address.checked_add(4).is_some_and(|end| end <= raw_end)
-            });
+            let mapped = sections
+                .iter()
+                .any(|section| section_contains_file_backed_range(section, address, 4));
             return if mapped {
                 Ok(())
             } else {
@@ -203,11 +225,9 @@ fn validate_directory(
         return Ok(());
     }
 
-    let mapped = sections.iter().any(|section| {
-        let start = u64::from(section.virtual_address);
-        let raw_end = start + u64::from(section.raw_size);
-        address >= start && end <= raw_end
-    });
+    let mapped = sections
+        .iter()
+        .any(|section| section_contains_file_backed_range(section, address, size));
     if !mapped {
         return Err(format!(
             "data directory {index} is not contained in file-backed headers or one section"
@@ -387,6 +407,7 @@ fn parse_pe_reader<R: Read + Seek>(
         }
 
         sections.push(PeSection {
+            virtual_size,
             virtual_address,
             raw_size,
             characteristics: section_characteristics,
@@ -397,8 +418,14 @@ fn parse_pe_reader<R: Read + Seek>(
         if entry_point >= size_of_image
             || !sections.iter().any(|section| {
                 let start = u64::from(section.virtual_address);
-                let span = u64::from(section.virtual_size.max(section.raw_size));
-                let end = start + span;
+                let raw_size = u64::from(section.raw_size);
+                let virtual_size = if section.virtual_size == 0 {
+                    raw_size
+                } else {
+                    u64::from(section.virtual_size)
+                };
+                let file_backed_virtual_size = raw_size.min(virtual_size);
+                let end = start + file_backed_virtual_size;
                 entry_point >= start
                     && entry_point < end
                     && section.characteristics & 0x2000_0000 != 0
@@ -432,7 +459,9 @@ fn parse_pe_reader<R: Read + Seek>(
 #[cfg(test)]
 fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
     let mut cursor = Cursor::new(bytes);
-    parse_pe_reader(&mut cursor, bytes.len() as u64)
+    let file_len =
+        u64::try_from(bytes.len()).map_err(|_| "PE fixture is too large".to_owned())?;
+    parse_pe_reader(&mut cursor, file_len)
 }
 
 fn read_file_range<R: Read + Seek>(
