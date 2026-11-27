@@ -1,0 +1,48 @@
+name: Build Aceris OS Live ISO
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Ubuntu-based Aceris OS Live image
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v5
+
+      - name: Free runner disk space for the image build
+        run: |
+          sudo rm -rf \
+            /usr/local/lib/android \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/share/chromium \
+            /usr/local/share/powershell \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/lib/jvm
+          sudo apt-get clean
+          df -h /
+
+      - name: Install Ubuntu Live build dependencies
+        run: bash scripts/bootstrap-build-host.sh
+
+      - name: Build Aceris OS Live ISO
+        env:
+          ACERIS_OUTPUT_DIR: ${{ github.workspace }}/dist
+        run: sudo --preserve-env=ACERIS_OUTPUT_DIR bash scripts/build-live-iso.sh
+
+      - name: Upload ISO, checksum and build information
+        uses: actions/upload-artifact@v4
+        with:
+          name: aceris-os-live-0.1.0-dev.1-amd64
+          path: |
+            dist/*.iso
+            dist/*.sha256
+            dist/*.build-info.txt
+          if-no-files-found: error
+          retention-days: 7
