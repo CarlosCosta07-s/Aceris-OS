@@ -6,7 +6,7 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PROFILE="${1:-}"
 
 [[ -n "$PROFILE" ]] || {
-  echo "Usage: sudo bash scripts/install-feature-profile.sh <bluetooth|printing|scanning|media-acceleration|windows-compat|windows-compat-32bit|intel-thermal>" >&2
+  echo "Usage: aceris-features <bluetooth|printing|scanning|media-acceleration|windows-compat|windows-compat-32bit|intel-thermal>" >&2
   exit 2
 }
 
