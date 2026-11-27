@@ -18,41 +18,9 @@ O Ubuntu 26.04 publica Wine 10, `wine64`, `wine32`, `wine-binfmt` e `winetricks`
 
 ## Leitura segura do arquivo PE
 
-A inspeção de arquivos agora usa leitura posicionada: o runtime consulta o cabeçalho DOS, a assinatura PE, o cabeçalho COFF e o cabeçalho opcional. Ele não carrega todo o payload do executável para descobrir arquitetura e subsistema. Isso reduz o consumo de memória diante de arquivos muito grandes e permite rejeitar offsets fora dos limites do arquivo antes de ler as estruturas.
+A inspeção usa leitura posicionada, sem carregar o payload inteiro do executável. Além dos cabeçalhos DOS/COFF/opcional, o parser valida a tabela de seções, contagem, alinhamentos, intervalos brutos/virtuais, limites de `SizeOfHeaders` e `SizeOfImage`, o ponto de entrada e a localização dos diretórios de dados em conteúdo file-backed. O diretório de certificado é interpretado como offset de arquivo, conforme o formato PE.
 
-Essa melhoria não equivale a validar toda a imagem PE. A tabela de seções, os diretórios de importação, as relocations, TLS e demais estruturas ainda precisam de validação própria antes que um loader Aceris possa mapear ou executar a imagem.
-
-O runtime recusa DLLs, drivers de kernel Windows e binários EFI. Eles não são aplicativos Windows de usuário que possam ser tratados como um EXE comum.
-
-## Instalar suporte a programas Windows
-
-A compatibilidade é opcional para evitar aumentar desnecessariamente a imagem base:
-
-```bash
-aceris-features windows-compat
-```
-
-Esse perfil instala Wine, `wine-binfmt`, fontes e Winetricks. Ao abrir um EXE pelo gerenciador de arquivos, o sistema chama `aceris-exe`, que verifica o arquivo e solicita a execução via Wine.
-
-Para aplicativos antigos de 32 bits, há um perfil separado:
-
-```bash
-aceris-features windows-compat-32bit
-```
-
-Esse perfil habilita a arquitetura i386 do APT e instala o loader Wine de 32 bits. A ferramenta `aceris-exe` continua entregando o PE original ao Wine, sem converter ou regravar o arquivo.
-
-## Integração no desktop
-
-Os tipos MIME PE são associados ao arquivo `aceris-exe.desktop`, que chama `aceris-exe run %f`. O binário é inspecionado antes de o backend ser iniciado. A associação só terá efeito quando o perfil `windows-compat` estiver instalado e o comando `aceris-exe` puder localizar Wine.
-
-## Limitações esperadas
-
-- Aplicativos Windows dependentes de drivers de kernel `.sys`, anti-cheat em kernel, serviços proprietários, DRM ou APIs não implementadas podem não funcionar.
-- Aplicativos GUI dependem de cobertura das APIs Win32, .NET, DirectX e componentes usados pelo próprio programa.
-- Arquiteturas ARM/ARM64 e executáveis Windows ARM não são alvo do primeiro protótipo x86-64.
-- O launcher PE não verifica se um arquivo baixado é confiável. Nunca execute EXEs de origem desconhecida; Wine não é uma sandbox.
-- Winetricks pode instalar componentes adicionais; o usuário deve revisar o que cada aplicativo exige.
+Isso ainda não valida o conteúdo interno de cada diretório. Imports, relocations, TLS, recursos e load configuration ainda precisam de parsers próprios antes que um loader Aceris possa mapear ou executar a imagem.
 
 ## Caminho para um runtime nativo próprio
 
