@@ -317,7 +317,9 @@ mod tests {
 
     #[test]
     fn mark_preserves_aceris_red_purple_and_green_palette() {
-        for colour in ["#FF6B6B", "#E5173F", "#8E0A2B", "#71358F", "#2E8B3E", "#86D95F"] {
+        for colour in [
+            "#FF6B6B", "#E5173F", "#8E0A2B", "#71358F", "#2E8B3E", "#86D95F",
+        ] {
             assert!(MARK_DEFS.contains(colour), "missing brand colour {colour}");
         }
     }
