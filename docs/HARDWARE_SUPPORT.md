@@ -52,7 +52,7 @@ Instale somente quando necessário:
 Os perfis são instalados com:
 
 ```bash
-sudo bash scripts/install-feature-profile.sh printing
+aceris-features printing
 ```
 
 ## Diagnóstico e NVIDIA
