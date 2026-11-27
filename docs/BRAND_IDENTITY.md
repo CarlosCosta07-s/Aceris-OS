@@ -4,7 +4,7 @@
 
 Aceris OS e o emulador Aceris pertencem à mesma família visual. O símbolo compartilhado é a **acerola vermelha com folha verde**, referência à identidade original do emulador.
 
-O ícone do sistema não é uma cópia literal do ícone do emulador: preserva a silhueta e a paleta da fruta, mas adiciona um halo orbital e trilhas de circuito em azul/ciano e violeta. Isso diferencia o sistema operacional sem romper o reconhecimento da marca.
+O ícone do sistema não é uma cópia literal do ícone do emulador: incorpora um mascote pinguim inspirado na tradição visual do Linux, mantendo a acerola vermelha e a folha verde como emblema no peito. O fundo indigo e os detalhes orbitais ciano/violeta diferenciam a distribuição sem romper o reconhecimento da família Aceris.
 
 ## Fonte da verdade
 
