@@ -108,6 +108,7 @@ Pacotes, firmwares, drivers, temas e outros componentes de terceiros mantêm sua
 - [x] Script de inventário de hardware criado.
 - [x] Perfis opcionais de impressoras, scanners, Bluetooth, vídeo e compatibilidade Windows.
 - [x] Ferramenta de diagnóstico de drivers e instalação NVIDIA com confirmação explícita.
+- [x] Atalho no menu Xfce para abrir o diagnóstico de hardware/drivers.
 - [x] Associação MIME de executáveis PE ao Aceris PE Runtime.
 - [x] Primeira ferramenta Rust para inspecionar PE e abrir executáveis Windows originais via Wine.
 - [x] Manifesto inicial de pacotes e configuração `live-build` para o protótipo Live.
