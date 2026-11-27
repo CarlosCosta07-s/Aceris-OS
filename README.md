@@ -64,7 +64,11 @@ O relatório de inventário ajuda a identificar hardware por IDs PCI/USB e drive
 
 ## Execução de programas Windows
 
-Começamos o [Aceris PE Runtime](docs/WINDOWS_EXECUTION.md), uma ferramenta Rust chamada `aceris-exe` que inspeciona executáveis PE e pode solicitar sua execução sem conversão do arquivo original. O backend inicial será Wine + `wine-binfmt`, instalável pelo perfil opcional `windows-compat`. Isso permite integração transparente, mas **não é execução nativa pela ABI do Linux nem uma implementação própria das APIs Windows**. A construção de um runtime Win32 próprio é um objetivo de longo prazo.
+O Aceris OS inclui o [Aceris PE Runtime](tools/aceris-pe/), uma ferramenta Rust para inspecionar cabeçalhos PE e encaminhar executáveis de usuário ao Wine opcional. A inspeção lê os cabeçalhos por I/O posicionado, sem carregar o payload inteiro em memória; isso é uma etapa de robustez, não um loader Windows completo.
+
+A execução atual usa Wine e **não é execução nativa pela ABI Windows**. O objetivo de longo prazo é um loader PE e um runtime Win32 próprios, começando por programas de console x86-64 e evoluindo por APIs verificadas. O plano técnico e seus critérios de aceitação estão em [docs/NATIVE_WINDOWS_RUNTIME.md](docs/NATIVE_WINDOWS_RUNTIME.md); os limites do backend atual estão em [docs/WINDOWS_EXECUTION.md](docs/WINDOWS_EXECUTION.md).
+
+O runtime nunca tentará carregar drivers Windows `.sys` no kernel Linux. Executáveis desconhecidos não devem ser tratados como confiáveis: Wine, por si só, não é uma sandbox.
 
 ## Inventário do Acer Aspire 3
 
