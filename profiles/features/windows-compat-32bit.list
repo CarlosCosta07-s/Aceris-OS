@@ -1,0 +1,2 @@
+# Optional legacy x86 Windows user-mode support; installer enables i386 first.
+wine32
