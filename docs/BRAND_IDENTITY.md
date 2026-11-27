@@ -2,19 +2,20 @@
 
 ## Relação com o emulador Aceris
 
-Aceris OS e o emulador Aceris pertencem à mesma família visual. O símbolo compartilhado é a **acerola vermelha com folha verde**, referência à identidade original do emulador.
+Aceris OS e o emulador Aceris pertencem à mesma família visual, mas possuem assinaturas diferentes. O emulador mantém sua acerola vermelha com folha verde. A distribuição usa um **monograma A** de linhas largas e movimento diagonal: o A representa Aceris, o controle no recorte central comunica jogos e a faixa verde faz referência à folha do símbolo original. O vermelho, o violeta e o fundo roxo mantêm a identidade Aceris.
 
-O ícone do sistema não é uma cópia literal do ícone do emulador: incorpora um mascote pinguim inspirado na tradição visual do Linux, mantendo a acerola vermelha e a folha verde como emblema no peito. O fundo indigo e os detalhes orbitais ciano/violeta diferenciam a distribuição sem romper o reconhecimento da família Aceris.
+A linguagem visual aproxima o sistema de marcas de tecnologia e gaming sem transformar o ícone em uma ilustração de mascote. O símbolo foi desenhado como vetor, para permanecer nítido em tamanhos pequenos e em materiais de divulgação.
 
 ## Fonte da verdade
 
 - Gerador Rust: tools/branding/src/main.rs
 - Projeto Cargo: tools/branding/Cargo.toml
-- SVG vetorial gerado: assets/branding/aceris-os.svg
+- SVG vetorial do ícone gerado: assets/branding/aceris-os.svg
+- SVG vetorial do banner da página gerado: assets/branding/aceris-os-banner.svg
 
-O gerador não usa bibliotecas externas nem baixa imagens, fontes, scripts ou recursos remotos. A arte é descrita no código e exportada como SVG autossuficiente.
+O gerador não usa bibliotecas externas nem baixa imagens, fontes, scripts ou recursos remotos. A arte do ícone e do banner é descrita no código Rust, compartilhando os mesmos gradientes e os mesmos caminhos vetoriais do monograma.
 
-Gerar o ícone:
+Gerar o ícone e o banner:
 
     cargo run --manifest-path tools/branding/Cargo.toml
 
@@ -27,13 +28,13 @@ Verificar que o asset versionado corresponde ao código:
 
 | Papel | Cor |
 |---|---|
-| Fundo indigo | #17162F |
-| Fundo violeta | #26143F |
-| Azul ciano | #25C5F4 |
-| Violeta elétrico | #8B5CF6 |
-| Acerola clara | #FF7775 |
-| Acerola principal | #E5173F |
-| Acerola sombra | #8E0A2B |
+| Fundo roxo profundo | #1A0B2E |
+| Fundo roxo secundário | #4A1D5E |
+| Vermelho claro | #FF6B6B |
+| Vermelho principal | #E5173F |
+| Violeta complementar | #71358F |
+| Roxo do controle | #1A0B2E |
+| Texto claro | #F5EEF8 |
 | Folha verde | #2E8B3E |
 | Folha clara | #86D95F |
 
@@ -41,7 +42,7 @@ As cores vermelha e verde mantêm a ligação com o emulador; o ciano e o violet
 
 ## Integração Linux
 
-O nome de ícone reservado é **aceris-os**. Para a integração desktop, o pacote deverá instalar o SVG em:
+O nome de ícone reservado é **aceris-os**. O banner horizontal é usado na página inicial do repositório, não como ícone de aplicativo. Para a integração desktop, o pacote deverá instalar o SVG em:
 
     /usr/share/icons/hicolor/scalable/apps/aceris-os.svg
 
