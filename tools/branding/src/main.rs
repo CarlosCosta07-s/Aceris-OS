@@ -190,8 +190,8 @@ mod tests {
         assert!(!ICON_SVG.contains("<script"));
         assert!(!ICON_SVG.contains("<image"));
         assert!(!ICON_SVG.contains("xlink:href"));
-        assert!(!ICON_SVG.contains("href="http://"));
-        assert!(!ICON_SVG.contains("href="https://"));
+        assert!(!ICON_SVG.contains(r#"href="http://"#));
+        assert!(!ICON_SVG.contains(r#"href="https://"#));
     }
 
     #[test]
