@@ -1,0 +1,3 @@
+# Optional hardware video acceleration for supported Intel GPUs.
+intel-media-va-driver
+mesa-vulkan-drivers
