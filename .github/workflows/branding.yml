@@ -33,3 +33,9 @@ jobs:
 
       - name: Verify generated SVG is up to date
         run: cargo run --manifest-path tools/branding/Cargo.toml --locked -- --check
+
+      - name: Validate generated SVG XML
+        run: python3 -c 'import xml.etree.ElementTree as ET; ET.parse("assets/branding/aceris-os.svg")'
+
+      - name: Check hardware report shell syntax
+        run: bash -n tools/collect-hardware-report.sh
