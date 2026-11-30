@@ -457,7 +457,8 @@ fn parse_exports<R: Read + Seek>(
     sections: &[PeSection],
 ) -> Result<Vec<PeExport>, String> {
     const EXPORT_DIRECTORY_SIZE: usize = 40;
-    const MAX_EXPORTS: usize = 16_384;
+    const MAX_EXPORTS: usize = 65_536;
+    const MAX_TOTAL_EXPORT_NAME_BYTES: usize = 8 * 1024 * 1024;
 
     let Some(directory) = directory else {
         return Ok(Vec::new());
@@ -474,6 +475,9 @@ fn parse_exports<R: Read + Seek>(
 
     let export_start = u64::from(directory.address);
     let export_end = range_end(export_start, u64::from(directory.size), "PE export directory")?;
+    if export_end > size_of_image {
+        return Err("PE export directory extends beyond SizeOfImage".to_owned());
+    }
     let header = read_rva_bytes(
         reader,
         export_start,
@@ -496,9 +500,6 @@ fn parse_exports<R: Read + Seek>(
     if function_count > MAX_EXPORTS || name_count > MAX_EXPORTS {
         return Err("PE export table exceeds the 16384-entry safety limit".to_owned());
     }
-    if name_count > function_count {
-        return Err("PE export name count exceeds the function count".to_owned());
-    }
     if function_count > 0 && functions_rva == 0 {
         return Err("PE export address table is missing".to_owned());
     }
@@ -506,15 +507,16 @@ fn parse_exports<R: Read + Seek>(
         return Err("PE export name or ordinal table is missing".to_owned());
     }
 
-    if dll_name_rva != 0 {
-        let _dll_name = read_rva_c_string(
-            reader,
-            dll_name_rva,
-            file_len,
-            size_of_headers,
-            sections,
-        )?;
+    if dll_name_rva == 0 {
+        return Err("PE export directory has no module-name RVA".to_owned());
     }
+    let _dll_name = read_rva_c_string(
+        reader,
+        dll_name_rva,
+        file_len,
+        size_of_headers,
+        sections,
+    )?;
 
     let function_bytes = function_count
         .checked_mul(4)
@@ -564,8 +566,12 @@ fn parse_exports<R: Read + Seek>(
     };
 
     let mut names_by_index = vec![Vec::<String>::new(); function_count];
+    let mut total_name_bytes = 0_usize;
     for index in 0..name_count {
         let name_rva = u64::from(read_u32(&name_pointers, index * 4)?);
+        if name_rva == 0 {
+            return Err(format!("PE export name {index} has a null RVA"));
+        }
         let ordinal_index = usize::from(read_u16(&name_ordinals, index * 2)?);
         if ordinal_index >= function_count {
             return Err(format!(
@@ -579,6 +585,12 @@ fn parse_exports<R: Read + Seek>(
             size_of_headers,
             sections,
         )?;
+        total_name_bytes = total_name_bytes
+            .checked_add(name.len())
+            .ok_or_else(|| "PE export name byte count overflow".to_owned())?;
+        if total_name_bytes > MAX_TOTAL_EXPORT_NAME_BYTES {
+            return Err("PE export names exceed the 8 MiB safety limit".to_owned());
+        }
         names_by_index[ordinal_index].push(name);
     }
 
@@ -601,15 +613,21 @@ fn parse_exports<R: Read + Seek>(
                 size_of_headers,
                 sections,
             )?;
-            if !forwarder.contains('.') {
+            let Some((module, symbol)) = forwarder.split_once('.') else {
                 return Err(format!(
                     "PE export ordinal {ordinal} has an invalid forwarder string"
+                ));
+            };
+            if module.is_empty() || symbol.is_empty() {
+                return Err(format!(
+                    "PE export ordinal {ordinal} has an incomplete forwarder string"
                 ));
             }
             PeExportTarget::Forwarder(forwarder)
         } else {
             if function_rva >= size_of_image
-                || !rva_is_in_virtual_section(function_rva, 1, sections)
+                || (function_rva >= size_of_headers
+                    && !rva_is_in_virtual_section(function_rva, 1, sections))
             {
                 return Err(format!(
                     "PE export ordinal {ordinal} points outside a mapped image section"
