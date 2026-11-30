@@ -1058,11 +1058,11 @@ mod tests {
         data[descriptor + 12..descriptor + 16].copy_from_slice(&0x10a0_u32.to_le_bytes());
         data[descriptor + 16..descriptor + 20].copy_from_slice(&0x10b0_u32.to_le_bytes());
 
-        data[0x280..0x288].copy_from_slice(&0x10c0_u64.to_le_bytes());
+        data[0x280..0x288].copy_from_slice(&0x10d0_u64.to_le_bytes());
         data[0x288..0x290].copy_from_slice(&(0x8000_0000_0000_0000_u64 | 7).to_le_bytes());
         data[0x2a0..0x2ad].copy_from_slice(b"KERNEL32.dll\0");
-        data[0x2c0..0x2c2].copy_from_slice(&3_u16.to_le_bytes());
-        data[0x2c2..0x2ce].copy_from_slice(b"CreateFileW\0");
+        data[0x2d0..0x2d2].copy_from_slice(&3_u16.to_le_bytes());
+        data[0x2d2..0x2de].copy_from_slice(b"CreateFileW\0");
         data
     }
 
