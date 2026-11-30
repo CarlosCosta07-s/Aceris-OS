@@ -11,7 +11,7 @@ O Ubuntu 26.04 publica Wine 10, `wine64`, `wine32`, `wine-binfmt` e `winetricks`
 ## O que foi iniciado no repositório
 
 - `tools/aceris-pe`: ferramenta CLI escrita em Rust.
-- `aceris-exe inspect arquivo.exe`: lê e valida cabeçalhos, seções, diretórios e a tabela regular de imports PE sem executar o arquivo; lista DLLs, funções importadas por nome e ordinais.
+- `aceris-exe inspect arquivo.exe`: lê e valida cabeçalhos, seções e diretórios PE sem executar o arquivo; lista imports (DLLs e símbolos por nome/ordinal) e exports (nomes, aliases, ordinais e forwarders).
 - `aceris-exe run arquivo.exe [argumentos...]`: valida o PE e chama Wine com o caminho do arquivo original, sem shell intermediário e sem conversão.
 - O launcher de desktop associa arquivos PE ao Aceris PE Runtime.
 - Os testes verificam PE32, PE32+, arquitetura x86/x86-64, subsistema, DLL, assinatura inválida e arquivos truncados.
@@ -20,7 +20,7 @@ O Ubuntu 26.04 publica Wine 10, `wine64`, `wine32`, `wine-binfmt` e `winetricks`
 
 A inspeção usa leitura posicionada, sem carregar o payload inteiro do executável. Além dos cabeçalhos DOS/COFF/opcional, o parser valida a tabela de seções, contagem, alinhamentos, intervalos brutos/virtuais, limites de `SizeOfHeaders` e `SizeOfImage`, o ponto de entrada e a localização dos diretórios de dados em conteúdo file-backed. O diretório de certificado é interpretado como offset de arquivo, conforme o formato PE. O helper `rva_to_file_offset` converte referências RVA de cabeçalhos/seções em offsets de arquivo e rejeita intervalos sem backing no arquivo.
 
-A inspeção já interpreta os descritores da tabela regular de imports e suas tabelas de lookup, incluindo nomes, hints e ordinais, com limites explícitos de tamanho e contagem. Ela não resolve essas dependências nem valida delay imports, exports, relocations, TLS, recursos ou load configuration. Esses componentes ainda precisam de parsing próprio antes que um loader Aceris possa mapear ou executar a imagem.
+A inspeção interpreta os descritores da tabela regular de imports e as tabelas de lookup, incluindo nomes, hints e ordinais. Também interpreta a tabela regular de exports, incluindo aliases, exports apenas por ordinal e forwarders. Há limites explícitos de tamanho/contagem e validação de referências dentro dos dados file-backed ou da imagem virtual. Isso é inspeção estática: não resolve DLLs, imports ou forwarders e não executa o payload. Delay imports, exports adicionais, relocations, TLS, recursos e load configuration ainda precisam de etapas próprias antes que um loader Aceris possa mapear ou executar a imagem.
 
 ## Caminho para um runtime nativo próprio
 
