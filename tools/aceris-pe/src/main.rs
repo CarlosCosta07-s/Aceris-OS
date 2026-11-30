@@ -109,6 +109,19 @@ enum PeImportSymbol {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+struct PeExport {
+    ordinal: u32,
+    names: Vec<String>,
+    target: PeExportTarget,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum PeExportTarget {
+    Address(u32),
+    Forwarder(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct PeInfo {
     machine: Machine,
     format: PeFormat,
@@ -116,6 +129,7 @@ struct PeInfo {
     sections: u16,
     is_dll: bool,
     imports: Vec<PeImport>,
+    exports: Vec<PeExport>,
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, String> {
@@ -353,13 +367,13 @@ fn read_rva_c_string<R: Read + Seek>(
         if let Some(null_index) = chunk.iter().position(|byte| *byte == 0) {
             value.extend_from_slice(&chunk[..null_index]);
             if value.is_empty() {
-                return Err("PE import contains an empty string".to_owned());
+                return Err("PE string is empty".to_owned());
             }
             if !value.is_ascii() {
-                return Err("PE import string is not ASCII".to_owned());
+                return Err("PE string is not ASCII".to_owned());
             }
             return String::from_utf8(value)
-                .map_err(|_| "PE import string is not valid UTF-8".to_owned());
+                .map_err(|_| "PE string is not valid UTF-8".to_owned());
         }
 
         value.extend_from_slice(&chunk);
@@ -368,7 +382,250 @@ fn read_rva_c_string<R: Read + Seek>(
             .ok_or_else(|| "PE string RVA overflow".to_owned())?;
     }
 
-    Err("PE import string exceeds the 4096-byte safety limit".to_owned())
+    Err("PE string exceeds the 4096-byte safety limit".to_owned())
+}
+
+fn read_rva_c_string_bounded<R: Read + Seek>(
+    reader: &mut R,
+    rva: u64,
+    rva_end: u64,
+    file_len: u64,
+    size_of_headers: u64,
+    sections: &[PeSection],
+) -> Result<String, String> {
+    const MAX_STRING_LENGTH: usize = 4096;
+    const CHUNK_SIZE: usize = 64;
+
+    if rva >= rva_end {
+        return Err("PE forwarder string starts outside the export directory".to_owned());
+    }
+
+    let maximum_length = usize::try_from((rva_end - rva).min(MAX_STRING_LENGTH as u64))
+        .map_err(|_| "PE forwarder string length is out of range".to_owned())?;
+    let mut value = Vec::new();
+    let mut current_rva = rva;
+
+    while value.len() < maximum_length {
+        let (file_offset, available) =
+            rva_file_range(current_rva, file_len, size_of_headers, sections)?;
+        let remaining = maximum_length - value.len();
+        let chunk_length = available.min(CHUNK_SIZE as u64).min(remaining as u64) as usize;
+        if chunk_length == 0 {
+            return Err("empty file-backed range while reading PE forwarder".to_owned());
+        }
+
+        let chunk = read_file_range(reader, file_len, file_offset, chunk_length)?;
+        if let Some(null_index) = chunk.iter().position(|byte| *byte == 0) {
+            value.extend_from_slice(&chunk[..null_index]);
+            if value.is_empty() || !value.is_ascii() {
+                return Err("PE forwarder string is empty or non-ASCII".to_owned());
+            }
+            return String::from_utf8(value)
+                .map_err(|_| "PE forwarder string is not valid UTF-8".to_owned());
+        }
+
+        value.extend_from_slice(&chunk);
+        current_rva = current_rva
+            .checked_add(chunk_length as u64)
+            .ok_or_else(|| "PE forwarder RVA overflow".to_owned())?;
+    }
+
+    Err("PE forwarder string is not terminated inside the export directory or exceeds 4096 bytes".to_owned())
+}
+
+fn rva_is_in_virtual_section(rva: u64, size: u64, sections: &[PeSection]) -> bool {
+    let Some(requested_end) = rva.checked_add(size) else {
+        return false;
+    };
+
+    sections.iter().any(|section| {
+        let start = u64::from(section.virtual_address);
+        let length = u64::from(section.virtual_size.max(section.raw_size));
+        let Some(end) = start.checked_add(length) else {
+            return false;
+        };
+        rva >= start && requested_end <= end
+    })
+}
+
+fn parse_exports<R: Read + Seek>(
+    reader: &mut R,
+    directory: Option<PeDirectory>,
+    file_len: u64,
+    size_of_headers: u64,
+    size_of_image: u64,
+    sections: &[PeSection],
+) -> Result<Vec<PeExport>, String> {
+    const EXPORT_DIRECTORY_SIZE: usize = 40;
+    const MAX_EXPORTS: usize = 16_384;
+
+    let Some(directory) = directory else {
+        return Ok(Vec::new());
+    };
+    if directory.address == 0 && directory.size == 0 {
+        return Ok(Vec::new());
+    }
+    if directory.address == 0 || directory.size == 0 {
+        return Err("PE export directory has an incomplete address/size pair".to_owned());
+    }
+    if directory.size < EXPORT_DIRECTORY_SIZE as u32 {
+        return Err("PE export directory is smaller than IMAGE_EXPORT_DIRECTORY".to_owned());
+    }
+
+    let export_start = u64::from(directory.address);
+    let export_end = range_end(export_start, u64::from(directory.size), "PE export directory")?;
+    let header = read_rva_bytes(
+        reader,
+        export_start,
+        EXPORT_DIRECTORY_SIZE,
+        file_len,
+        size_of_headers,
+        sections,
+    )?;
+
+    let dll_name_rva = u64::from(read_u32(&header, 12)?);
+    let ordinal_base = read_u32(&header, 16)?;
+    let function_count = usize::try_from(read_u32(&header, 20)?)
+        .map_err(|_| "PE export function count is out of range".to_owned())?;
+    let name_count = usize::try_from(read_u32(&header, 24)?)
+        .map_err(|_| "PE export name count is out of range".to_owned())?;
+    let functions_rva = u64::from(read_u32(&header, 28)?);
+    let names_rva = u64::from(read_u32(&header, 32)?);
+    let ordinals_rva = u64::from(read_u32(&header, 36)?);
+
+    if function_count > MAX_EXPORTS || name_count > MAX_EXPORTS {
+        return Err("PE export table exceeds the 16384-entry safety limit".to_owned());
+    }
+    if name_count > function_count {
+        return Err("PE export name count exceeds the function count".to_owned());
+    }
+    if function_count > 0 && functions_rva == 0 {
+        return Err("PE export address table is missing".to_owned());
+    }
+    if name_count > 0 && (names_rva == 0 || ordinals_rva == 0) {
+        return Err("PE export name or ordinal table is missing".to_owned());
+    }
+
+    if dll_name_rva != 0 {
+        let _dll_name = read_rva_c_string(
+            reader,
+            dll_name_rva,
+            file_len,
+            size_of_headers,
+            sections,
+        )?;
+    }
+
+    let function_bytes = function_count
+        .checked_mul(4)
+        .ok_or_else(|| "PE export address table size overflow".to_owned())?;
+    let name_bytes = name_count
+        .checked_mul(4)
+        .ok_or_else(|| "PE export name pointer table size overflow".to_owned())?;
+    let ordinal_bytes = name_count
+        .checked_mul(2)
+        .ok_or_else(|| "PE export ordinal table size overflow".to_owned())?;
+
+    let functions = if function_count == 0 {
+        Vec::new()
+    } else {
+        read_rva_bytes(
+            reader,
+            functions_rva,
+            function_bytes,
+            file_len,
+            size_of_headers,
+            sections,
+        )?
+    };
+    let name_pointers = if name_count == 0 {
+        Vec::new()
+    } else {
+        read_rva_bytes(
+            reader,
+            names_rva,
+            name_bytes,
+            file_len,
+            size_of_headers,
+            sections,
+        )?
+    };
+    let name_ordinals = if name_count == 0 {
+        Vec::new()
+    } else {
+        read_rva_bytes(
+            reader,
+            ordinals_rva,
+            ordinal_bytes,
+            file_len,
+            size_of_headers,
+            sections,
+        )?
+    };
+
+    let mut names_by_index = vec![Vec::<String>::new(); function_count];
+    for index in 0..name_count {
+        let name_rva = u64::from(read_u32(&name_pointers, index * 4)?);
+        let ordinal_index = usize::from(read_u16(&name_ordinals, index * 2)?);
+        if ordinal_index >= function_count {
+            return Err(format!(
+                "PE export name {index} references invalid function index {ordinal_index}"
+            ));
+        }
+        let name = read_rva_c_string(
+            reader,
+            name_rva,
+            file_len,
+            size_of_headers,
+            sections,
+        )?;
+        names_by_index[ordinal_index].push(name);
+    }
+
+    let mut exports = Vec::with_capacity(function_count);
+    for index in 0..function_count {
+        let function_rva = u64::from(read_u32(&functions, index * 4)?);
+        if function_rva == 0 {
+            continue;
+        }
+
+        let ordinal = ordinal_base
+            .checked_add(index as u32)
+            .ok_or_else(|| "PE export ordinal overflow".to_owned())?;
+        let target = if function_rva >= export_start && function_rva < export_end {
+            let forwarder = read_rva_c_string_bounded(
+                reader,
+                function_rva,
+                export_end,
+                file_len,
+                size_of_headers,
+                sections,
+            )?;
+            if !forwarder.contains('.') {
+                return Err(format!(
+                    "PE export ordinal {ordinal} has an invalid forwarder string"
+                ));
+            }
+            PeExportTarget::Forwarder(forwarder)
+        } else {
+            if function_rva >= size_of_image
+                || !rva_is_in_virtual_section(function_rva, 1, sections)
+            {
+                return Err(format!(
+                    "PE export ordinal {ordinal} points outside a mapped image section"
+                ));
+            }
+            PeExportTarget::Address(function_rva as u32)
+        };
+
+        exports.push(PeExport {
+            ordinal,
+            names: std::mem::take(&mut names_by_index[index]),
+            target,
+        });
+    }
+
+    Ok(exports)
 }
 
 fn parse_import_thunks<R: Read + Seek>(
@@ -762,6 +1019,14 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
         size_of_headers,
         &sections,
     )?;
+    let exports = parse_exports(
+        reader,
+        directories.first().copied(),
+        file_len,
+        size_of_headers,
+        size_of_image,
+        &sections,
+    )?;
 
     Ok(PeInfo {
         machine,
@@ -770,6 +1035,7 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
         sections: section_count,
         is_dll: characteristics & 0x2000 != 0,
         imports,
+        exports,
     })
 }
 
@@ -842,6 +1108,25 @@ fn print_info(path: &Path, info: &PeInfo) {
         if import.symbols.len() > 8 {
             println!("    ... {} more", import.symbols.len() - 8);
         }
+    }
+    println!("Exports:    {} symbol(s)", info.exports.len());
+    for export in info.exports.iter().take(16) {
+        let names = if export.names.is_empty() {
+            "<ordinal only>".to_owned()
+        } else {
+            export.names.join(", ")
+        };
+        match &export.target {
+            PeExportTarget::Address(rva) => {
+                println!("  ordinal {}: {} -> RVA 0x{rva:x}", export.ordinal, names);
+            }
+            PeExportTarget::Forwarder(target) => {
+                println!("  ordinal {}: {} -> {target} (forwarder)", export.ordinal, names);
+            }
+        }
+    }
+    if info.exports.len() > 16 {
+        println!("  ... {} more export(s)", info.exports.len() - 16);
     }
 }
 
