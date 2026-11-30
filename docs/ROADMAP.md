@@ -71,6 +71,8 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Executar e validar no CI os testes do parser PE com as novas regressões de imports (18 testes aprovados; Clippy e build aprovados).
 - [x] Implementar validação da tabela de seções, alinhamentos, diretórios de dados e mapeamento RVA/offset.
 - [x] Interpretar estaticamente a tabela regular de imports: DLLs, nomes, hints, ordinais e fallback de FirstThunk, com limites defensivos.
+- [x] Interpretar estaticamente a tabela regular de exports: nomes, aliases, ordinais e forwarders, com limites defensivos e validação de RVA.
+- [x] Validar a etapa de exports no CI: 23 testes, formatação, Clippy, build do executável e configuração Live aprovados.
 - [ ] Implementar mapeamento seguro de PE32+ x86-64, proteções de páginas e relocations suportadas.
 - [ ] Resolver imports por uma lista controlada de bibliotecas Win32 implementadas pelo Aceris.
 - [ ] Criar runtime mínimo de console x86-64 sem Wine, com processos, arquivos, memória, threads e sincronização.
