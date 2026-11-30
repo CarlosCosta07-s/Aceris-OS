@@ -10,6 +10,8 @@ A primeira edição terá como alvo computadores **x86-64**. O Acer Aspire 3 com
 
 > **Estado do projeto:** planejamento e prototipagem. Ainda não existe uma imagem ISO pronta para instalação. Não use este repositório como fonte de uma instalação de sistema operacional.
 
+> **Primeiro teste integrado:** 01/01/2029. Até lá, o desenvolvimento seguirá com validação de código, testes unitários e CI; o primeiro ensaio operacional do sistema completo fica reservado para essa data.
+
 ## Objetivos
 
 - Oferecer uma experiência de desktop simples, consistente e em português do Brasil.
