@@ -66,7 +66,7 @@ O relatório de inventário ajuda a identificar hardware por IDs PCI/USB e drive
 
 ## Execução de programas Windows
 
-O Aceris OS inclui o [Aceris PE Runtime](tools/aceris-pe/), uma ferramenta Rust que valida cabeçalhos, seções e diretórios PE e enumera estaticamente DLLs e símbolos da tabela regular de imports, sem carregar o payload inteiro em memória ou executar o arquivo. O parser ainda não é um loader Windows: resolução de imports, delay imports, exports, relocations, TLS, mapeamento de imagem e a ABI Win32 permanecem etapas futuras.
+O Aceris OS inclui o [Aceris PE Runtime](tools/aceris-pe/), uma ferramenta Rust que valida cabeçalhos, seções e diretórios PE e enumera estaticamente imports e exports, incluindo DLLs, símbolos por nome/ordinal, aliases e forwarders. A inspeção não carrega o payload inteiro em memória nem executa o arquivo. O parser ainda não é um loader Windows: resolução de dependências, delay imports, relocations, TLS, mapeamento de imagem e a ABI Win32 permanecem etapas futuras.
 
 A execução atual usa Wine e **não é execução nativa pela ABI Windows**. O objetivo de longo prazo é um loader PE e um runtime Win32 próprios, começando por programas de console x86-64 e evoluindo por APIs verificadas. O plano técnico e seus critérios de aceitação estão em [docs/NATIVE_WINDOWS_RUNTIME.md](docs/NATIVE_WINDOWS_RUNTIME.md); os limites do backend atual estão em [docs/WINDOWS_EXECUTION.md](docs/WINDOWS_EXECUTION.md).
 
