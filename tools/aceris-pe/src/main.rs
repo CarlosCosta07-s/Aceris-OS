@@ -1351,6 +1351,95 @@ mod tests {
         data
     }
 
+    fn make_pe_with_exports() -> Vec<u8> {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x2002);
+        let optional = 0x80 + 4 + 20;
+        let export_directory = optional + 112;
+        data[export_directory..export_directory + 4]
+            .copy_from_slice(&0x1040_u32.to_le_bytes());
+        data[export_directory + 4..export_directory + 8]
+            .copy_from_slice(&0x0100_u32.to_le_bytes());
+
+        let header = 0x240;
+        data[header + 12..header + 16].copy_from_slice(&0x10c0_u32.to_le_bytes());
+        data[header + 16..header + 20].copy_from_slice(&1_u32.to_le_bytes());
+        data[header + 20..header + 24].copy_from_slice(&2_u32.to_le_bytes());
+        data[header + 24..header + 28].copy_from_slice(&1_u32.to_le_bytes());
+        data[header + 28..header + 32].copy_from_slice(&0x1080_u32.to_le_bytes());
+        data[header + 32..header + 36].copy_from_slice(&0x1088_u32.to_le_bytes());
+        data[header + 36..header + 40].copy_from_slice(&0x108c_u32.to_le_bytes());
+
+        data[0x280..0x284].copy_from_slice(&0x1180_u32.to_le_bytes());
+        data[0x284..0x288].copy_from_slice(&0x10d0_u32.to_le_bytes());
+        data[0x288..0x28c].copy_from_slice(&0x10e0_u32.to_le_bytes());
+        data[0x28c..0x28e].copy_from_slice(&0_u16.to_le_bytes());
+        data[0x2c0..0x2cb].copy_from_slice(b"sample.dll\\0");
+        data[0x2d0..0x2de].copy_from_slice(b"KERNEL32.Sleep\\0");
+        data[0x2e0..0x2ec].copy_from_slice(b"AcerisEntry\\0");
+        data
+    }
+
+    #[test]
+    fn parses_named_ordinal_only_and_forwarded_exports() {
+        let info = parse_pe(&make_pe_with_exports()).expect("valid PE with exports");
+        assert_eq!(info.exports.len(), 2);
+        assert_eq!(info.exports[0].ordinal, 1);
+        assert_eq!(info.exports[0].names, vec!["AcerisEntry"]);
+        assert_eq!(info.exports[0].target, PeExportTarget::Address(0x1180));
+        assert_eq!(info.exports[1].ordinal, 2);
+        assert!(info.exports[1].names.is_empty());
+        assert_eq!(
+            info.exports[1].target,
+            PeExportTarget::Forwarder("KERNEL32.Sleep".to_owned())
+        );
+    }
+
+    #[test]
+    fn rejects_export_name_with_out_of_range_ordinal_index() {
+        let mut data = make_pe_with_exports();
+        data[0x28c..0x28e].copy_from_slice(&2_u16.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("references invalid function index")
+        );
+    }
+
+    #[test]
+    fn rejects_export_function_outside_mapped_sections() {
+        let mut data = make_pe_with_exports();
+        data[0x280..0x284].copy_from_slice(&0x3000_u32.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("outside a mapped image section")
+        );
+    }
+
+    #[test]
+    fn rejects_forwarder_without_terminator_inside_export_directory() {
+        let mut data = make_pe_with_exports();
+        data[0x2d0..0x340].fill(b'X');
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("not terminated inside the export directory")
+        );
+    }
+
+    #[test]
+    fn rejects_export_directory_smaller_than_its_header() {
+        let mut data = make_pe_with_exports();
+        let optional = 0x80 + 4 + 20;
+        let export_size = optional + 112 + 4;
+        data[export_size..export_size + 4].copy_from_slice(&39_u32.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("smaller than IMAGE_EXPORT_DIRECTORY")
+        );
+    }
+
     #[test]
     fn parses_named_and_ordinal_imports() {
         let info = parse_pe(&make_pe_with_imports()).expect("valid PE with imports");
