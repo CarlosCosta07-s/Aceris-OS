@@ -1053,6 +1053,80 @@ mod tests {
         data
     }
 
+    fn make_pe_with_imports() -> Vec<u8> {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let optional = 0x80 + 4 + 20;
+        let import_directory = optional + 112 + 8;
+        data[import_directory..import_directory + 4].copy_from_slice(&0x1040_u32.to_le_bytes());
+        data[import_directory + 4..import_directory + 8]
+            .copy_from_slice(&40_u32.to_le_bytes());
+
+        let descriptor = 0x240;
+        data[descriptor..descriptor + 4].copy_from_slice(&0x1080_u32.to_le_bytes());
+        data[descriptor + 12..descriptor + 16].copy_from_slice(&0x10a0_u32.to_le_bytes());
+        data[descriptor + 16..descriptor + 20].copy_from_slice(&0x10b0_u32.to_le_bytes());
+
+        data[0x280..0x288].copy_from_slice(&0x10c0_u64.to_le_bytes());
+        data[0x288..0x290].copy_from_slice(&(0x8000_0000_0000_0000_u64 | 7).to_le_bytes());
+        data[0x2a0..0x2ad].copy_from_slice(b"KERNEL32.dll\\0");
+        data[0x2c0..0x2c2].copy_from_slice(&3_u16.to_le_bytes());
+        data[0x2c2..0x2ce].copy_from_slice(b"CreateFileW\\0");
+        data
+    }
+
+    #[test]
+    fn parses_named_and_ordinal_imports() {
+        let info = parse_pe(&make_pe_with_imports()).expect("valid PE with imports");
+        assert_eq!(info.imports.len(), 1);
+        assert_eq!(info.imports[0].library, "KERNEL32.dll");
+        assert_eq!(
+            info.imports[0].symbols,
+            vec![
+                PeImportSymbol::Name {
+                    hint: 3,
+                    name: "CreateFileW".to_owned(),
+                },
+                PeImportSymbol::Ordinal(7),
+            ]
+        );
+    }
+
+    #[test]
+    fn falls_back_to_first_thunk_when_original_first_thunk_is_zero() {
+        let mut data = make_pe_with_imports();
+        let descriptor = 0x240;
+        data[descriptor..descriptor + 4].copy_from_slice(&0_u32.to_le_bytes());
+        data[0x2b0..0x2c8].copy_from_slice(&data[0x280..0x298].to_vec());
+        let info = parse_pe(&data).expect("valid PE using FirstThunk as lookup table");
+        assert_eq!(info.imports[0].symbols.len(), 2);
+    }
+
+    #[test]
+    fn rejects_import_descriptor_table_without_null_terminator() {
+        let mut data = make_pe_with_imports();
+        let optional = 0x80 + 4 + 20;
+        let import_directory_size = optional + 112 + 12;
+        data[import_directory_size..import_directory_size + 4]
+            .copy_from_slice(&20_u32.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("no null terminator")
+        );
+    }
+
+    #[test]
+    fn rejects_import_name_rvas_without_file_backing() {
+        let mut data = make_pe_with_imports();
+        let descriptor_name = 0x240 + 12;
+        data[descriptor_name..descriptor_name + 4].copy_from_slice(&0x3000_u32.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("RVA is not backed by file data")
+        );
+    }
+
     #[test]
     fn parses_64_bit_windows_gui_executable() {
         let info = parse_pe(&make_pe(0x8664, 0x020b, 2, 0x0002)).expect("valid PE");
