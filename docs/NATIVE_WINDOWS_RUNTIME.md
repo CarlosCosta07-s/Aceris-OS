@@ -16,6 +16,8 @@ O primeiro alvo será **x86-64 em hardware x86-64**. Nesse cenário, o código d
 
 Um PE original pode ser executado sem conversão e ainda assim depender de uma camada de compatibilidade. Portanto, o comando atual `aceris-exe run`, que encaminha o arquivo ao Wine, **não é o runtime nativo descrito aqui**.
 
+A pesquisa e as regras de clean-room estão em [REVERSE_ENGINEERING_METHOD.md](REVERSE_ENGINEERING_METHOD.md). A análise de formatos e comportamentos deve resultar em código Aceris original; não copiamos implementações nem assets proprietários.
+
 ## Arquitetura proposta
 
 ### 1. Parser e validador PE
