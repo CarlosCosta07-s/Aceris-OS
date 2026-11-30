@@ -1386,9 +1386,9 @@ mod tests {
         data[0x284..0x288].copy_from_slice(&0x10d0_u32.to_le_bytes());
         data[0x288..0x28c].copy_from_slice(&0x10e0_u32.to_le_bytes());
         data[0x28c..0x28e].copy_from_slice(&0_u16.to_le_bytes());
-        data[0x2c0..0x2cb].copy_from_slice(b"sample.dll\\0");
-        data[0x2d0..0x2de].copy_from_slice(b"KERNEL32.Sleep\\0");
-        data[0x2e0..0x2ec].copy_from_slice(b"AcerisEntry\\0");
+        data[0x2c0..0x2cb].copy_from_slice(b"sample.dll\0");
+        data[0x2d0..0x2df].copy_from_slice(b"KERNEL32.Sleep\0");
+        data[0x2e0..0x2ec].copy_from_slice(b"AcerisEntry\0");
         data
     }
 
