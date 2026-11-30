@@ -393,7 +393,11 @@ fn parse_import_thunks<R: Read + Seek>(
 
     for index in 0..MAX_SYMBOLS_PER_LIBRARY {
         let slot_rva = lookup_rva
-            .checked_add(index.checked_mul(width).ok_or_else(|| "PE thunk index overflow".to_owned())?)
+            .checked_add(
+                index
+                    .checked_mul(width)
+                    .ok_or_else(|| "PE thunk index overflow".to_owned())?,
+            )
             .ok_or_else(|| "PE thunk RVA overflow".to_owned())?;
         let slot = read_rva_bytes(
             reader,
@@ -426,22 +430,9 @@ fn parse_import_thunks<R: Read + Seek>(
         let import_name_rva = value
             .checked_add(2)
             .ok_or_else(|| "PE import-name RVA overflow".to_owned())?;
-        let hint_bytes = read_rva_bytes(
-            reader,
-            value,
-            2,
-            file_len,
-            size_of_headers,
-            sections,
-        )?;
+        let hint_bytes = read_rva_bytes(reader, value, 2, file_len, size_of_headers, sections)?;
         let hint = read_u16(&hint_bytes, 0)?;
-        let name = read_rva_c_string(
-            reader,
-            import_name_rva,
-            file_len,
-            size_of_headers,
-            sections,
-        )?;
+        let name = read_rva_c_string(reader, import_name_rva, file_len, size_of_headers, sections)?;
         symbols.push(PeImportSymbol::Name { hint, name });
     }
 
@@ -512,7 +503,9 @@ fn parse_imports<R: Read + Seek>(
         }
 
         if name_rva == 0 || first_thunk == 0 {
-            return Err(format!("PE import descriptor {index} has a missing name or IAT RVA"));
+            return Err(format!(
+                "PE import descriptor {index} has a missing name or IAT RVA"
+            ));
         }
 
         let library = read_rva_c_string(
@@ -1058,8 +1051,7 @@ mod tests {
         let optional = 0x80 + 4 + 20;
         let import_directory = optional + 112 + 8;
         data[import_directory..import_directory + 4].copy_from_slice(&0x1040_u32.to_le_bytes());
-        data[import_directory + 4..import_directory + 8]
-            .copy_from_slice(&40_u32.to_le_bytes());
+        data[import_directory + 4..import_directory + 8].copy_from_slice(&40_u32.to_le_bytes());
 
         let descriptor = 0x240;
         data[descriptor..descriptor + 4].copy_from_slice(&0x1080_u32.to_le_bytes());
@@ -1109,11 +1101,7 @@ mod tests {
         let import_directory_size = optional + 112 + 12;
         data[import_directory_size..import_directory_size + 4]
             .copy_from_slice(&20_u32.to_le_bytes());
-        assert!(
-            parse_pe(&data)
-                .unwrap_err()
-                .contains("no null terminator")
-        );
+        assert!(parse_pe(&data).unwrap_err().contains("no null terminator"));
     }
 
     #[test]
