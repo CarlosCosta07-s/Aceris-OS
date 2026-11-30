@@ -97,12 +97,25 @@ impl Subsystem {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+struct PeImport {
+    library: String,
+    symbols: Vec<PeImportSymbol>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum PeImportSymbol {
+    Name { hint: u16, name: String },
+    Ordinal(u16),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct PeInfo {
     machine: Machine,
     format: PeFormat,
     subsystem: Subsystem,
     sections: u16,
     is_dll: bool,
+    imports: Vec<PeImport>,
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, String> {
@@ -123,6 +136,18 @@ fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, String> {
         .get(offset..end)
         .ok_or_else(|| format!("truncated PE file at offset 0x{offset:x}"))?;
     Ok(u32::from_le_bytes([quad[0], quad[1], quad[2], quad[3]]))
+}
+
+fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, String> {
+    let end = offset
+        .checked_add(8)
+        .ok_or_else(|| "offset overflow".to_owned())?;
+    let octet = bytes
+        .get(offset..end)
+        .ok_or_else(|| format!("truncated PE file at offset 0x{offset:x}"))?;
+    Ok(u64::from_le_bytes([
+        octet[0], octet[1], octet[2], octet[3], octet[4], octet[5], octet[6], octet[7],
+    ]))
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -248,6 +273,283 @@ fn validate_directory(
     rva_to_file_offset(address, size, file_len, size_of_headers, sections)
         .map(|_| ())
         .map_err(|error| format!("data directory {index}: {error}"))
+}
+
+fn rva_file_range(
+    rva: u64,
+    file_len: u64,
+    size_of_headers: u64,
+    sections: &[PeSection],
+) -> Result<(u64, u64), String> {
+    if rva < size_of_headers && rva < file_len {
+        return Ok((rva, (size_of_headers - rva).min(file_len - rva)));
+    }
+
+    for section in sections {
+        let start = u64::from(section.virtual_address);
+        let raw_size = u64::from(section.raw_size);
+        let virtual_size = if section.virtual_size == 0 {
+            raw_size
+        } else {
+            u64::from(section.virtual_size)
+        };
+        let backed_size = raw_size.min(virtual_size);
+        let end = range_end(start, backed_size, "section file-backed")?;
+        if rva >= start && rva < end {
+            let offset = u64::from(section.raw_pointer)
+                .checked_add(rva - start)
+                .ok_or_else(|| "RVA-to-file offset overflow".to_owned())?;
+            if offset >= file_len {
+                return Err("RVA maps beyond the end of the file".to_owned());
+            }
+            return Ok((offset, (end - rva).min(file_len - offset)));
+        }
+    }
+
+    Err("RVA is not backed by file data".to_owned())
+}
+
+fn read_rva_bytes<R: Read + Seek>(
+    reader: &mut R,
+    rva: u64,
+    size: usize,
+    file_len: u64,
+    size_of_headers: u64,
+    sections: &[PeSection],
+) -> Result<Vec<u8>, String> {
+    let offset = rva_to_file_offset(
+        rva,
+        u64::try_from(size).map_err(|_| "RVA read size is out of range".to_owned())?,
+        file_len,
+        size_of_headers,
+        sections,
+    )?;
+    read_file_range(reader, file_len, offset, size)
+}
+
+fn read_rva_c_string<R: Read + Seek>(
+    reader: &mut R,
+    rva: u64,
+    file_len: u64,
+    size_of_headers: u64,
+    sections: &[PeSection],
+) -> Result<String, String> {
+    const MAX_STRING_LENGTH: usize = 4096;
+    const CHUNK_SIZE: usize = 64;
+
+    let mut value = Vec::new();
+    let mut current_rva = rva;
+
+    while value.len() < MAX_STRING_LENGTH {
+        let (file_offset, available) =
+            rva_file_range(current_rva, file_len, size_of_headers, sections)?;
+        let remaining = MAX_STRING_LENGTH - value.len();
+        let chunk_length = available.min(CHUNK_SIZE as u64).min(remaining as u64) as usize;
+        if chunk_length == 0 {
+            return Err("empty file-backed range while reading PE string".to_owned());
+        }
+
+        let chunk = read_file_range(reader, file_len, file_offset, chunk_length)?;
+        if let Some(null_index) = chunk.iter().position(|byte| *byte == 0) {
+            value.extend_from_slice(&chunk[..null_index]);
+            if value.is_empty() {
+                return Err("PE import contains an empty string".to_owned());
+            }
+            if !value.is_ascii() {
+                return Err("PE import string is not ASCII".to_owned());
+            }
+            return String::from_utf8(value)
+                .map_err(|_| "PE import string is not valid UTF-8".to_owned());
+        }
+
+        value.extend_from_slice(&chunk);
+        current_rva = current_rva
+            .checked_add(chunk_length as u64)
+            .ok_or_else(|| "PE string RVA overflow".to_owned())?;
+    }
+
+    Err("PE import string exceeds the 4096-byte safety limit".to_owned())
+}
+
+fn parse_import_thunks<R: Read + Seek>(
+    reader: &mut R,
+    lookup_rva: u64,
+    format: PeFormat,
+    file_len: u64,
+    size_of_headers: u64,
+    sections: &[PeSection],
+) -> Result<Vec<PeImportSymbol>, String> {
+    const MAX_SYMBOLS_PER_LIBRARY: u64 = 65_536;
+
+    let width = match format {
+        PeFormat::Pe32 => 4_u64,
+        PeFormat::Pe32Plus => 8_u64,
+    };
+    let ordinal_flag = match format {
+        PeFormat::Pe32 => 0x8000_0000_u64,
+        PeFormat::Pe32Plus => 0x8000_0000_0000_0000_u64,
+    };
+    let mut symbols = Vec::new();
+
+    for index in 0..MAX_SYMBOLS_PER_LIBRARY {
+        let slot_rva = lookup_rva
+            .checked_add(index.checked_mul(width).ok_or_else(|| "PE thunk index overflow".to_owned())?)
+            .ok_or_else(|| "PE thunk RVA overflow".to_owned())?;
+        let slot = read_rva_bytes(
+            reader,
+            slot_rva,
+            width as usize,
+            file_len,
+            size_of_headers,
+            sections,
+        )?;
+        let value = match format {
+            PeFormat::Pe32 => u64::from(read_u32(&slot, 0)?),
+            PeFormat::Pe32Plus => read_u64(&slot, 0)?,
+        };
+
+        if value == 0 {
+            return Ok(symbols);
+        }
+
+        if value & ordinal_flag != 0 {
+            if value & !(ordinal_flag | 0xffff) != 0 {
+                return Err("PE ordinal import has nonzero reserved bits".to_owned());
+            }
+            symbols.push(PeImportSymbol::Ordinal((value & 0xffff) as u16));
+            continue;
+        }
+
+        if value > u64::from(u32::MAX) {
+            return Err("PE import-by-name RVA exceeds the PE address range".to_owned());
+        }
+        let import_name_rva = value
+            .checked_add(2)
+            .ok_or_else(|| "PE import-name RVA overflow".to_owned())?;
+        let hint_bytes = read_rva_bytes(
+            reader,
+            value,
+            2,
+            file_len,
+            size_of_headers,
+            sections,
+        )?;
+        let hint = read_u16(&hint_bytes, 0)?;
+        let name = read_rva_c_string(
+            reader,
+            import_name_rva,
+            file_len,
+            size_of_headers,
+            sections,
+        )?;
+        symbols.push(PeImportSymbol::Name { hint, name });
+    }
+
+    Err("PE import lookup table exceeds the 65536-symbol safety limit".to_owned())
+}
+
+fn parse_imports<R: Read + Seek>(
+    reader: &mut R,
+    directory: Option<PeDirectory>,
+    format: PeFormat,
+    file_len: u64,
+    size_of_headers: u64,
+    sections: &[PeSection],
+) -> Result<Vec<PeImport>, String> {
+    const DESCRIPTOR_SIZE: usize = 20;
+    const MAX_IMPORT_DESCRIPTORS: u64 = 4096;
+    const MAX_TOTAL_IMPORTS: usize = 262_144;
+
+    let Some(directory) = directory else {
+        return Ok(Vec::new());
+    };
+    if directory.address == 0 && directory.size == 0 {
+        return Ok(Vec::new());
+    }
+    if directory.address == 0 || directory.size == 0 {
+        return Err("PE import directory has an incomplete address/size pair".to_owned());
+    }
+    if directory.size as usize % DESCRIPTOR_SIZE != 0 {
+        return Err("PE import directory size is not a multiple of its descriptor size".to_owned());
+    }
+
+    let descriptor_count = u64::from(directory.size) / DESCRIPTOR_SIZE as u64;
+    if descriptor_count > MAX_IMPORT_DESCRIPTORS {
+        return Err("PE import directory exceeds the 4096-descriptor safety limit".to_owned());
+    }
+
+    let mut imports = Vec::new();
+    let mut total_symbols = 0_usize;
+    let mut terminated = false;
+
+    for index in 0..descriptor_count {
+        let descriptor_rva = u64::from(directory.address)
+            .checked_add(index * DESCRIPTOR_SIZE as u64)
+            .ok_or_else(|| "PE import descriptor RVA overflow".to_owned())?;
+        let descriptor = read_rva_bytes(
+            reader,
+            descriptor_rva,
+            DESCRIPTOR_SIZE,
+            file_len,
+            size_of_headers,
+            sections,
+        )?;
+
+        let original_first_thunk = read_u32(&descriptor, 0)?;
+        let time_date_stamp = read_u32(&descriptor, 4)?;
+        let forwarder_chain = read_u32(&descriptor, 8)?;
+        let name_rva = read_u32(&descriptor, 12)?;
+        let first_thunk = read_u32(&descriptor, 16)?;
+
+        if original_first_thunk == 0
+            && time_date_stamp == 0
+            && forwarder_chain == 0
+            && name_rva == 0
+            && first_thunk == 0
+        {
+            terminated = true;
+            break;
+        }
+
+        if name_rva == 0 || first_thunk == 0 {
+            return Err(format!("PE import descriptor {index} has a missing name or IAT RVA"));
+        }
+
+        let library = read_rva_c_string(
+            reader,
+            u64::from(name_rva),
+            file_len,
+            size_of_headers,
+            sections,
+        )?;
+        let lookup_rva = if original_first_thunk == 0 {
+            first_thunk
+        } else {
+            original_first_thunk
+        };
+        let symbols = parse_import_thunks(
+            reader,
+            u64::from(lookup_rva),
+            format,
+            file_len,
+            size_of_headers,
+            sections,
+        )?;
+
+        total_symbols = total_symbols
+            .checked_add(symbols.len())
+            .ok_or_else(|| "PE import count overflow".to_owned())?;
+        if total_symbols > MAX_TOTAL_IMPORTS {
+            return Err("PE imports exceed the 262144-symbol safety limit".to_owned());
+        }
+        imports.push(PeImport { library, symbols });
+    }
+
+    if !terminated {
+        return Err("PE import descriptor table has no null terminator".to_owned());
+    }
+
+    Ok(imports)
 }
 
 fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeInfo, String> {
@@ -459,12 +761,22 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
         validate_directory(index, directory, file_len, size_of_headers, &sections)?;
     }
 
+    let imports = parse_imports(
+        reader,
+        directories.get(1).copied(),
+        format,
+        file_len,
+        size_of_headers,
+        &sections,
+    )?;
+
     Ok(PeInfo {
         machine,
         format,
         subsystem,
         sections: section_count,
         is_dll: characteristics & 0x2000 != 0,
+        imports,
     })
 }
 
@@ -521,6 +833,23 @@ fn print_info(path: &Path, info: &PeInfo) {
     println!("Subsystem:  {}", info.subsystem.label());
     println!("Sections:   {}", info.sections);
     println!("Image type: {}", if info.is_dll { "DLL" } else { "EXE" });
+    println!("Imports:    {} DLL(s)", info.imports.len());
+    for import in &info.imports {
+        println!("  {} ({} symbol(s))", import.library, import.symbols.len());
+        for symbol in import.symbols.iter().take(8) {
+            match symbol {
+                PeImportSymbol::Name { hint, name } => {
+                    println!("    {name} (hint {hint})");
+                }
+                PeImportSymbol::Ordinal(ordinal) => {
+                    println!("    ordinal #{ordinal}");
+                }
+            }
+        }
+        if import.symbols.len() > 8 {
+            println!("    ... {} more", import.symbols.len() - 8);
+        }
+    }
 }
 
 fn machine_format_matches(machine: Machine, format: PeFormat) -> bool {
