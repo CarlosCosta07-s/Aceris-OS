@@ -1096,7 +1096,8 @@ mod tests {
         let mut data = make_pe_with_imports();
         let descriptor = 0x240;
         data[descriptor..descriptor + 4].copy_from_slice(&0_u32.to_le_bytes());
-        data[0x2b0..0x2c8].copy_from_slice(&data[0x280..0x298].to_vec());
+        let thunk_data = data[0x280..0x298].to_vec();
+        data[0x2b0..0x2c8].copy_from_slice(&thunk_data);
         let info = parse_pe(&data).expect("valid PE using FirstThunk as lookup table");
         assert_eq!(info.imports[0].symbols.len(), 2);
     }
