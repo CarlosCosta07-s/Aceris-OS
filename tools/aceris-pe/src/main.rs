@@ -589,7 +589,7 @@ fn parse_exports<R: Read + Seek>(
     }
 
     let mut exports = Vec::with_capacity(function_count);
-    for index in 0..function_count {
+    for (index, export_names) in names_by_index.iter_mut().enumerate() {
         let function_rva = u64::from(read_u32(&functions, index * 4)?);
         if function_rva == 0 {
             continue;
@@ -632,7 +632,7 @@ fn parse_exports<R: Read + Seek>(
 
         exports.push(PeExport {
             ordinal,
-            names: std::mem::take(&mut names_by_index[index]),
+            names: std::mem::take(export_names),
             target,
         });
     }
