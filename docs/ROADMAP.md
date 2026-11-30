@@ -68,7 +68,7 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Validar a tabela de seções PE, contagem, alinhamentos, intervalos brutos/virtuais, SizeOfHeaders, SizeOfImage, ponto de entrada e localização file-backed dos diretórios de dados.
 - [x] Tratar o diretório de certificado como offset de arquivo, não como RVA, e adicionar regressões de limites/overlap.
 - [x] Implementar conversão RVA→offset de arquivo para cabeçalhos e seções file-backed, com rejeição de intervalos não respaldados.
-- [ ] Executar e validar no CI os testes do parser PE com as novas regressões de imports.
+- [x] Executar e validar no CI os testes do parser PE com as novas regressões de imports (18 testes aprovados; Clippy e build aprovados).
 - [x] Implementar validação da tabela de seções, alinhamentos, diretórios de dados e mapeamento RVA/offset.
 - [x] Interpretar estaticamente a tabela regular de imports: DLLs, nomes, hints, ordinais e fallback de FirstThunk, com limites defensivos.
 - [ ] Implementar mapeamento seguro de PE32+ x86-64, proteções de páginas e relocations suportadas.
