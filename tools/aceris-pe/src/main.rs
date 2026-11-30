@@ -1370,6 +1370,8 @@ mod tests {
         let mut data = make_pe(0x8664, 0x020b, 2, 0x2002);
         let optional = 0x80 + 4 + 20;
         let export_directory = optional + 112;
+        let section = 0x80 + 4 + 20 + 0x00f0;
+        data[section + 8..section + 12].copy_from_slice(&0x0200_u32.to_le_bytes());
         data[export_directory..export_directory + 4].copy_from_slice(&0x1040_u32.to_le_bytes());
         data[export_directory + 4..export_directory + 8].copy_from_slice(&0x0100_u32.to_le_bytes());
 
