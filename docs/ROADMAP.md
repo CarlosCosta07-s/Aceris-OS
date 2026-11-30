@@ -2,6 +2,10 @@
 
 Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só é considerada concluída quando seus critérios de aceitação forem atendidos.
 
+## Data do primeiro teste integrado
+
+**O primeiro teste integrado do Aceris OS está marcado para 01/01/2029.** Até essa data, não realizar o primeiro boot/ensaio operacional da distribuição completa em máquina virtual ou hardware físico. Revisões de código, testes unitários de componentes, fixtures sintéticas, análise estática, CI, validação de pacotes e preparação de builds continuam permitidos e necessários. A data de 2029 é o marco do primeiro teste do sistema integrado, não uma suspensão da verificação contínua do código.
+
 ## Fase 0 — Definição e inventário
 
 - [x] Definir Ubuntu 26.04.1 LTS como base inicial.
