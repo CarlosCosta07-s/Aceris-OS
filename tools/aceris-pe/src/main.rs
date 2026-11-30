@@ -372,8 +372,7 @@ fn read_rva_c_string<R: Read + Seek>(
             if !value.is_ascii() {
                 return Err("PE string is not ASCII".to_owned());
             }
-            return String::from_utf8(value)
-                .map_err(|_| "PE string is not valid UTF-8".to_owned());
+            return String::from_utf8(value).map_err(|_| "PE string is not valid UTF-8".to_owned());
         }
 
         value.extend_from_slice(&chunk);
@@ -430,7 +429,10 @@ fn read_rva_c_string_bounded<R: Read + Seek>(
             .ok_or_else(|| "PE forwarder RVA overflow".to_owned())?;
     }
 
-    Err("PE forwarder string is not terminated inside the export directory or exceeds 4096 bytes".to_owned())
+    Err(
+        "PE forwarder string is not terminated inside the export directory or exceeds 4096 bytes"
+            .to_owned(),
+    )
 }
 
 fn rva_is_in_virtual_section(rva: u64, size: u64, sections: &[PeSection]) -> bool {
@@ -474,7 +476,11 @@ fn parse_exports<R: Read + Seek>(
     }
 
     let export_start = u64::from(directory.address);
-    let export_end = range_end(export_start, u64::from(directory.size), "PE export directory")?;
+    let export_end = range_end(
+        export_start,
+        u64::from(directory.size),
+        "PE export directory",
+    )?;
     if export_end > size_of_image {
         return Err("PE export directory extends beyond SizeOfImage".to_owned());
     }
@@ -510,13 +516,7 @@ fn parse_exports<R: Read + Seek>(
     if dll_name_rva == 0 {
         return Err("PE export directory has no module-name RVA".to_owned());
     }
-    let _dll_name = read_rva_c_string(
-        reader,
-        dll_name_rva,
-        file_len,
-        size_of_headers,
-        sections,
-    )?;
+    let _dll_name = read_rva_c_string(reader, dll_name_rva, file_len, size_of_headers, sections)?;
 
     let function_bytes = function_count
         .checked_mul(4)
@@ -578,13 +578,7 @@ fn parse_exports<R: Read + Seek>(
                 "PE export name {index} references invalid function index {ordinal_index}"
             ));
         }
-        let name = read_rva_c_string(
-            reader,
-            name_rva,
-            file_len,
-            size_of_headers,
-            sections,
-        )?;
+        let name = read_rva_c_string(reader, name_rva, file_len, size_of_headers, sections)?;
         total_name_bytes = total_name_bytes
             .checked_add(name.len())
             .ok_or_else(|| "PE export name byte count overflow".to_owned())?;
@@ -1139,7 +1133,10 @@ fn print_info(path: &Path, info: &PeInfo) {
                 println!("  ordinal {}: {} -> RVA 0x{rva:x}", export.ordinal, names);
             }
             PeExportTarget::Forwarder(target) => {
-                println!("  ordinal {}: {} -> {target} (forwarder)", export.ordinal, names);
+                println!(
+                    "  ordinal {}: {} -> {target} (forwarder)",
+                    export.ordinal, names
+                );
             }
         }
     }
@@ -1373,10 +1370,8 @@ mod tests {
         let mut data = make_pe(0x8664, 0x020b, 2, 0x2002);
         let optional = 0x80 + 4 + 20;
         let export_directory = optional + 112;
-        data[export_directory..export_directory + 4]
-            .copy_from_slice(&0x1040_u32.to_le_bytes());
-        data[export_directory + 4..export_directory + 8]
-            .copy_from_slice(&0x0100_u32.to_le_bytes());
+        data[export_directory..export_directory + 4].copy_from_slice(&0x1040_u32.to_le_bytes());
+        data[export_directory + 4..export_directory + 8].copy_from_slice(&0x0100_u32.to_le_bytes());
 
         let header = 0x240;
         data[header + 12..header + 16].copy_from_slice(&0x10c0_u32.to_le_bytes());
