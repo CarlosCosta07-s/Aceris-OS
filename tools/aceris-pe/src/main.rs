@@ -209,6 +209,7 @@ struct PeSectionImagePlan {
     virtual_size: u32,
     raw_file_offset: Option<u32>,
     raw_size: u32,
+    copy_size: u32,
     mapped_size: u32,
     aligned_size: u32,
     zero_fill_size: u32,
@@ -1280,8 +1281,13 @@ fn build_image_layout(
     let mut section_plans = Vec::with_capacity(sections.len());
     for (index, section) in sections.iter().enumerate() {
         let raw_size = u64::from(section.raw_size);
-        let virtual_size = u64::from(section.virtual_size);
-        let mapped_size = raw_size.max(virtual_size);
+        let declared_virtual_size = u64::from(section.virtual_size);
+        let mapped_size = if declared_virtual_size == 0 {
+            raw_size
+        } else {
+            declared_virtual_size
+        };
+        let copy_size = raw_size.min(mapped_size);
         let aligned_size = align_up(mapped_size, section_alignment)?;
         let section_end = range_end(
             u64::from(section.virtual_address),
@@ -1302,15 +1308,17 @@ fn build_image_layout(
         }
 
         let zero_fill_size = aligned_size
-            .checked_sub(raw_size)
-            .ok_or_else(|| format!("section {index} raw size exceeds aligned mapping"))?;
+            .checked_sub(copy_size)
+            .ok_or_else(|| format!("section {index} copy size exceeds aligned mapping"))?;
 
         section_plans.push(PeSectionImagePlan {
             index,
             virtual_address: section.virtual_address,
             virtual_size: section.virtual_size,
-            raw_file_offset: (raw_size > 0).then_some(section.raw_pointer),
+            raw_file_offset: (copy_size > 0).then_some(section.raw_pointer),
             raw_size: section.raw_size,
+            copy_size: u32::try_from(copy_size)
+                .map_err(|_| format!("section {index} copy size is out of range"))?,
             mapped_size: u32::try_from(mapped_size)
                 .map_err(|_| format!("section {index} mapped size is out of range"))?,
             aligned_size: u32::try_from(aligned_size)
@@ -1733,11 +1741,12 @@ fn print_info(path: &Path, info: &PeInfo) {
             if section.executable { "X" } else { "-" }
         );
         println!(
-            "  section {}: RVA 0x{:x}, raw {:?} ({} bytes), mapped {} bytes, zero-fill {} bytes, align {}, protection {}",
+            "  section {}: RVA 0x{:x}, raw {:?} ({} bytes on disk, {} copied), mapped {} bytes, zero-fill {} bytes, align {}, protection {}",
             section.index,
             section.virtual_address,
             section.raw_file_offset.map(|offset| format!("0x{offset:x}")),
             section.raw_size,
+            section.copy_size,
             section.mapped_size,
             section.zero_fill_size,
             section.aligned_size,
@@ -2195,6 +2204,7 @@ mod tests {
         assert_eq!(layout.sections.len(), 1);
         assert_eq!(layout.sections[0].raw_file_offset, Some(0x0200));
         assert_eq!(layout.sections[0].raw_size, 0x0200);
+        assert_eq!(layout.sections[0].copy_size, 0x0200);
         assert_eq!(layout.sections[0].mapped_size, 0x0300);
         assert_eq!(layout.sections[0].aligned_size, 0x1000);
         assert_eq!(layout.sections[0].zero_fill_size, 0x0e00);
@@ -2212,9 +2222,10 @@ mod tests {
         let info = parse_pe(&data).expect("valid image with padded raw section");
         let plan = &info.image_layout.sections[0];
         assert_eq!(plan.raw_size, 0x0200);
-        assert_eq!(plan.mapped_size, 0x0200);
+        assert_eq!(plan.copy_size, 0x0100);
+        assert_eq!(plan.mapped_size, 0x0100);
         assert_eq!(plan.aligned_size, 0x1000);
-        assert_eq!(plan.zero_fill_size, 0x0e00);
+        assert_eq!(plan.zero_fill_size, 0x0f00);
     }
 
     #[test]
@@ -2238,6 +2249,7 @@ mod tests {
         let plan = &info.image_layout.sections[0];
         assert_eq!(plan.raw_file_offset, None);
         assert_eq!(plan.raw_size, 0);
+        assert_eq!(plan.copy_size, 0);
         assert_eq!(plan.mapped_size, 0x0200);
         assert_eq!(plan.zero_fill_size, 0x1000);
     }
