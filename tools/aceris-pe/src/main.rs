@@ -1814,6 +1814,7 @@ fn materialize_pe_image<R: Read + Seek>(
 }
 
 #[cfg(target_os = "linux")]
+#[derive(Debug)]
 struct MappedPeImage {
     address: NonNull<u8>,
     length: usize,
@@ -2723,7 +2724,9 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn rejects_virtual_mapping_above_the_safety_limit() {
-        let error = MappedPeImage::new(MAX_PE_IMAGE_BUFFER_SIZE + 1).unwrap_err();
+        let error = MappedPeImage::new(MAX_PE_IMAGE_BUFFER_SIZE + 1)
+            .err()
+            .expect("oversized mapping must be rejected");
         assert!(error.contains("safety limit"));
     }
 
