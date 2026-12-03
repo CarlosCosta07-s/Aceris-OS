@@ -1062,6 +1062,8 @@ fn parse_base_relocations<R: Read + Seek>(
     const BLOCK_HEADER_SIZE: usize = 8;
     const PAGE_SIZE: u64 = 0x1000;
     const MAX_RELOCATION_ENTRIES: usize = 1_048_576;
+    const MAX_RELOCATION_BLOCKS: usize = 65_536;
+    const MAX_RELOCATION_DIRECTORY_SIZE: u32 = 4 * 1024 * 1024;
 
     let Some(directory) = directory else {
         return Ok(Vec::new());
@@ -1078,12 +1080,22 @@ fn parse_base_relocations<R: Read + Seek>(
     if directory.size % 4 != 0 {
         return Err("PE base-relocation directory size is not DWORD-aligned".to_owned());
     }
+    if directory.size > MAX_RELOCATION_DIRECTORY_SIZE {
+        return Err("PE base-relocation directory exceeds the 4 MiB safety limit".to_owned());
+    }
 
     let mut consumed = 0_u64;
     let directory_size = u64::from(directory.size);
+    let mut block_count = 0_usize;
     let mut relocations = Vec::new();
 
     while consumed < directory_size {
+        block_count = block_count
+            .checked_add(1)
+            .ok_or_else(|| "PE base-relocation block count overflow".to_owned())?;
+        if block_count > MAX_RELOCATION_BLOCKS {
+            return Err("PE base-relocation directory exceeds the 65536-block safety limit".to_owned());
+        }
         let remaining = directory_size - consumed;
         if remaining < BLOCK_HEADER_SIZE as u64 {
             return Err("PE base-relocation directory ends inside a block header".to_owned());
@@ -1120,6 +1132,10 @@ fn parse_base_relocations<R: Read + Seek>(
             return Err("PE base-relocation block PageRVA is outside SizeOfImage".to_owned());
         }
 
+        let entry_count = (block_size as usize - BLOCK_HEADER_SIZE) / 2;
+        if relocations.len().saturating_add(entry_count) > MAX_RELOCATION_ENTRIES {
+            return Err("PE base relocations exceed the 1048576-entry safety limit".to_owned());
+        }
         let block_bytes = read_rva_bytes(
             reader,
             block_rva,
@@ -1129,10 +1145,6 @@ fn parse_base_relocations<R: Read + Seek>(
             size_of_headers,
             sections,
         )?;
-        let entry_count = (block_size as usize - BLOCK_HEADER_SIZE) / 2;
-        if relocations.len().saturating_add(entry_count) > MAX_RELOCATION_ENTRIES {
-            return Err("PE base relocations exceed the 1048576-entry safety limit".to_owned());
-        }
 
         for index in 0..entry_count {
             let raw = read_u16(&block_bytes, BLOCK_HEADER_SIZE + index * 2)?;
