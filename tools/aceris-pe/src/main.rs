@@ -111,6 +111,55 @@ enum PeImportSymbol {
     Ordinal(u16),
 }
 
+/// Win32 DLL families accepted by the first native-runtime import policy.
+/// This is a classification allowlist, not a claim that their exports are implemented.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Win32ImportLibrary {
+    Kernel32,
+    KernelBase,
+    Ntdll,
+    User32,
+    Gdi32,
+    Advapi32,
+    Ws2_32,
+}
+
+impl Win32ImportLibrary {
+    fn from_import_name(name: &str) -> Result<Self, String> {
+        if name.is_empty()
+            || !name.is_ascii()
+            || name.trim() != name
+            || name.contains(['/', '\\\\', ':', '\\0'])
+        {
+            return Err("PE import library name is not a safe DLL basename".to_owned());
+        }
+
+        let canonical = name.to_ascii_lowercase();
+        match canonical.as_str() {
+            "kernel32.dll" => Ok(Self::Kernel32),
+            "kernelbase.dll" => Ok(Self::KernelBase),
+            "ntdll.dll" => Ok(Self::Ntdll),
+            "user32.dll" => Ok(Self::User32),
+            "gdi32.dll" => Ok(Self::Gdi32),
+            "advapi32.dll" => Ok(Self::Advapi32),
+            "ws2_32.dll" => Ok(Self::Ws2_32),
+            _ => Err(format!("unsupported Win32 import library: {name}")),
+        }
+    }
+
+    fn canonical_name(self) -> &'static str {
+        match self {
+            Self::Kernel32 => "kernel32.dll",
+            Self::KernelBase => "kernelbase.dll",
+            Self::Ntdll => "ntdll.dll",
+            Self::User32 => "user32.dll",
+            Self::Gdi32 => "gdi32.dll",
+            Self::Advapi32 => "advapi32.dll",
+            Self::Ws2_32 => "ws2_32.dll",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct PeDelayImport {
     library: String,
@@ -2698,6 +2747,41 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn classifies_supported_win32_import_libraries_case_insensitively() {
+        for (input, expected) in [
+            ("KERNEL32.dll", Win32ImportLibrary::Kernel32),
+            ("kernelbase.DLL", Win32ImportLibrary::KernelBase),
+            ("NTDLL.DLL", Win32ImportLibrary::Ntdll),
+            ("User32.dll", Win32ImportLibrary::User32),
+            ("GDI32.DLL", Win32ImportLibrary::Gdi32),
+            ("Advapi32.dll", Win32ImportLibrary::Advapi32),
+            ("Ws2_32.DLL", Win32ImportLibrary::Ws2_32),
+        ] {
+            let actual = Win32ImportLibrary::from_import_name(input).unwrap();
+            assert_eq!(actual, expected);
+            assert_eq!(actual.canonical_name(), input.to_ascii_lowercase());
+        }
+    }
+
+    #[test]
+    fn rejects_unlisted_or_path_like_import_library_names() {
+        for input in [
+            "unknown.dll",
+            "../kernel32.dll",
+            "C:\\Windows\\kernel32.dll",
+            " kernel32.dll",
+            "kernel32.dll ",
+            "kernel32.dll:evil",
+            "",
+        ] {
+            assert!(
+                Win32ImportLibrary::from_import_name(input).is_err(),
+                "unexpectedly accepted {input:?}"
+            );
+        }
+    }
 
     fn make_pe(machine: u16, format: u16, subsystem: u16, characteristics: u16) -> Vec<u8> {
         let optional_size: usize = match format {
