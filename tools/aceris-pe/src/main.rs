@@ -1847,6 +1847,7 @@ impl MappedPeImage {
                 file_descriptor: i32,
                 offset: i64,
             ) -> *mut c_void;
+            fn munmap(address: *mut c_void, length: usize) -> i32;
         }
 
         // SAFETY: null requests an OS-selected address; this bounded anonymous
@@ -1868,6 +1869,8 @@ impl MappedPeImage {
             ));
         }
         let Some(address) = NonNull::new(raw_address.cast::<u8>()) else {
+            // SAFETY: a successful null-address mapping must still be released.
+            let _ = unsafe { munmap(raw_address, length) };
             return Err("operating system returned a null PE mapping".to_owned());
         };
 
