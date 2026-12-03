@@ -157,6 +157,7 @@ struct PeInfo {
     imports: Vec<PeImport>,
     delay_imports: Vec<PeDelayImport>,
     base_relocations: Vec<PeBaseRelocation>,
+    image_layout: PeImageLayout,
     exports: Vec<PeExport>,
 }
 
@@ -199,6 +200,32 @@ struct PeSection {
     raw_size: u32,
     raw_pointer: u32,
     characteristics: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PeSectionImagePlan {
+    index: usize,
+    virtual_address: u32,
+    virtual_size: u32,
+    raw_file_offset: Option<u32>,
+    raw_size: u32,
+    mapped_size: u32,
+    aligned_size: u32,
+    zero_fill_size: u32,
+    readable: bool,
+    writable: bool,
+    executable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PeImageLayout {
+    preferred_image_base: u64,
+    entry_point_rva: Option<u32>,
+    image_size: u32,
+    headers_size: u32,
+    section_alignment: u32,
+    file_alignment: u32,
+    sections: Vec<PeSectionImagePlan>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1228,6 +1255,92 @@ fn parse_base_relocations<R: Read + Seek>(
     Ok(relocations)
 }
 
+
+fn build_image_layout(
+    preferred_image_base: u64,
+    entry_point_rva: u64,
+    image_size: u64,
+    headers_size: u64,
+    section_alignment: u64,
+    file_alignment: u64,
+    sections: &[PeSection],
+) -> Result<PeImageLayout, String> {
+    if image_size == 0
+        || headers_size == 0
+        || headers_size > image_size
+        || section_alignment == 0
+        || file_alignment == 0
+    {
+        return Err("PE image layout contains invalid global dimensions".to_owned());
+    }
+    if entry_point_rva >= image_size && entry_point_rva != 0 {
+        return Err("PE image entry point is outside SizeOfImage".to_owned());
+    }
+
+    let mut section_plans = Vec::with_capacity(sections.len());
+    for (index, section) in sections.iter().enumerate() {
+        let raw_size = u64::from(section.raw_size);
+        let virtual_size = u64::from(section.virtual_size);
+        let mapped_size = raw_size.max(virtual_size);
+        let aligned_size = align_up(mapped_size, section_alignment)?;
+        let section_end = range_end(
+            u64::from(section.virtual_address),
+            aligned_size,
+            "planned section mapping",
+        )?;
+        if section_end > image_size {
+            return Err(format!("section {index} mapping exceeds SizeOfImage"));
+        }
+
+        let readable = section.characteristics & 0x4000_0000 != 0;
+        let writable = section.characteristics & 0x8000_0000 != 0;
+        let executable = section.characteristics & 0x2000_0000 != 0;
+        if writable && executable && mapped_size > 0 {
+            return Err(format!(
+                "section {index} requests writable and executable memory, violating W^X"
+            ));
+        }
+
+        let zero_fill_size = aligned_size
+            .checked_sub(raw_size)
+            .ok_or_else(|| format!("section {index} raw size exceeds aligned mapping"))?;
+
+        section_plans.push(PeSectionImagePlan {
+            index,
+            virtual_address: section.virtual_address,
+            virtual_size: section.virtual_size,
+            raw_file_offset: (raw_size > 0).then_some(section.raw_pointer),
+            raw_size: section.raw_size,
+            mapped_size: u32::try_from(mapped_size)
+                .map_err(|_| format!("section {index} mapped size is out of range"))?,
+            aligned_size: u32::try_from(aligned_size)
+                .map_err(|_| format!("section {index} aligned size is out of range"))?,
+            zero_fill_size: u32::try_from(zero_fill_size)
+                .map_err(|_| format!("section {index} zero-fill size is out of range"))?,
+            readable,
+            writable,
+            executable,
+        });
+    }
+
+    Ok(PeImageLayout {
+        preferred_image_base,
+        entry_point_rva: (entry_point_rva != 0)
+            .then(|| u32::try_from(entry_point_rva))
+            .transpose()
+            .map_err(|_| "PE entry point RVA is out of range".to_owned())?,
+        image_size: u32::try_from(image_size)
+            .map_err(|_| "PE image size is out of range".to_owned())?,
+        headers_size: u32::try_from(headers_size)
+            .map_err(|_| "PE headers size is out of range".to_owned())?,
+        section_alignment: u32::try_from(section_alignment)
+            .map_err(|_| "PE section alignment is out of range".to_owned())?,
+        file_alignment: u32::try_from(file_alignment)
+            .map_err(|_| "PE file alignment is out of range".to_owned())?,
+        sections: section_plans,
+    })
+}
+
 fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeInfo, String> {
     let dos_header = read_file_range(reader, file_len, 0, 64)?;
     if dos_header.get(0..2) != Some(b"MZ") {
@@ -1467,6 +1580,15 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
         file_len,
         &sections,
     )?;
+    let image_layout = build_image_layout(
+        image_base,
+        entry_point,
+        size_of_image,
+        size_of_headers,
+        section_alignment,
+        file_alignment,
+        &sections,
+    )?;
     let exports = parse_exports(
         reader,
         directories.first().copied(),
@@ -1485,6 +1607,7 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
         imports,
         delay_imports,
         base_relocations,
+        image_layout,
         exports,
     })
 }
@@ -1588,6 +1711,37 @@ fn print_info(path: &Path, info: &PeInfo) {
                 .unload_iat_rva
                 .map_or_else(|| "none".to_owned(), |rva| format!("0x{rva:x}")),
             import.timestamp
+        );
+    }
+    println!(
+        "Image mapping plan: {} bytes; preferred base 0x{:x}",
+        info.image_layout.image_size,
+        info.image_layout.preferred_image_base
+    );
+    println!(
+        "  headers: file offset 0x0 -> RVA 0x0 ({} bytes)",
+        info.image_layout.headers_size
+    );
+    if let Some(entry_point) = info.image_layout.entry_point_rva {
+        println!("  entry point RVA: 0x{entry_point:x}");
+    }
+    for section in &info.image_layout.sections {
+        let protection = format!(
+            "{}{}{}",
+            if section.readable { "R" } else { "-" },
+            if section.writable { "W" } else { "-" },
+            if section.executable { "X" } else { "-" }
+        );
+        println!(
+            "  section {}: RVA 0x{:x}, raw {:?} ({} bytes), mapped {} bytes, zero-fill {} bytes, align {}, protection {}",
+            section.index,
+            section.virtual_address,
+            section.raw_file_offset.map(|offset| format!("0x{offset:x}")),
+            section.raw_size,
+            section.mapped_size,
+            section.zero_fill_size,
+            section.aligned_size,
+            protection
         );
     }
     println!(
@@ -2018,6 +2172,74 @@ mod tests {
         assert_eq!(info.delay_imports[0].library, "USER32.dll");
         assert_eq!(info.delay_imports[0].iat_rva, 0x10c0);
         assert_eq!(info.delay_imports[0].timestamp, 0x4321);
+    }
+
+
+    #[test]
+    fn builds_image_mapping_plan_with_header_copy_and_zero_fill() {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let optional = 0x80 + 4 + 20;
+        let section = 0x80 + 4 + 20 + 0x00f0;
+        data[optional + 16..optional + 20].copy_from_slice(&0x1010_u32.to_le_bytes());
+        data[optional + 24..optional + 32].copy_from_slice(&0x1_4000_0000_u64.to_le_bytes());
+        data[section + 8..section + 12].copy_from_slice(&0x0300_u32.to_le_bytes());
+
+        let info = parse_pe(&data).expect("valid image with virtual zero-fill tail");
+        let layout = &info.image_layout;
+        assert_eq!(layout.preferred_image_base, 0x1_4000_0000);
+        assert_eq!(layout.entry_point_rva, Some(0x1010));
+        assert_eq!(layout.image_size, 0x2000);
+        assert_eq!(layout.headers_size, 0x0200);
+        assert_eq!(layout.section_alignment, 0x1000);
+        assert_eq!(layout.file_alignment, 0x0200);
+        assert_eq!(layout.sections.len(), 1);
+        assert_eq!(layout.sections[0].raw_file_offset, Some(0x0200));
+        assert_eq!(layout.sections[0].raw_size, 0x0200);
+        assert_eq!(layout.sections[0].mapped_size, 0x0300);
+        assert_eq!(layout.sections[0].aligned_size, 0x1000);
+        assert_eq!(layout.sections[0].zero_fill_size, 0x0e00);
+        assert!(layout.sections[0].readable);
+        assert!(!layout.sections[0].writable);
+        assert!(layout.sections[0].executable);
+    }
+
+    #[test]
+    fn preserves_raw_bytes_when_raw_size_exceeds_virtual_size() {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let section = 0x80 + 4 + 20 + 0x00f0;
+        data[section + 8..section + 12].copy_from_slice(&0x0100_u32.to_le_bytes());
+
+        let info = parse_pe(&data).expect("valid image with padded raw section");
+        let plan = &info.image_layout.sections[0];
+        assert_eq!(plan.raw_size, 0x0200);
+        assert_eq!(plan.mapped_size, 0x0200);
+        assert_eq!(plan.aligned_size, 0x1000);
+        assert_eq!(plan.zero_fill_size, 0x0e00);
+    }
+
+    #[test]
+    fn rejects_writable_executable_section_in_image_mapping_plan() {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let section = 0x80 + 4 + 20 + 0x00f0;
+        data[section + 36..section + 40].copy_from_slice(&0xe000_0020_u32.to_le_bytes());
+        assert!(parse_pe(&data).unwrap_err().contains("violating W^X"));
+    }
+
+    #[test]
+    fn plans_uninitialized_sections_without_file_copy() {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let optional = 0x80 + 4 + 20;
+        let section = 0x80 + 4 + 20 + 0x00f0;
+        data[optional + 16..optional + 20].copy_from_slice(&0_u32.to_le_bytes());
+        data[section + 8..section + 12].copy_from_slice(&0x0200_u32.to_le_bytes());
+        data[section + 16..section + 20].copy_from_slice(&0_u32.to_le_bytes());
+        data[section + 20..section + 24].copy_from_slice(&0_u32.to_le_bytes());
+        let info = parse_pe(&data).expect("valid uninitialized data section");
+        let plan = &info.image_layout.sections[0];
+        assert_eq!(plan.raw_file_offset, None);
+        assert_eq!(plan.raw_size, 0);
+        assert_eq!(plan.mapped_size, 0x0200);
+        assert_eq!(plan.zero_fill_size, 0x1000);
     }
 
     #[test]
