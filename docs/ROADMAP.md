@@ -89,7 +89,8 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Validar a aplicação de relocations no CI: 51 testes, formatação, Clippy, build do inspetor e configuração Live aprovados.
 - [x] Aplicar permissões reais por página via `mprotect` no mapper PE32+ x86-64 após as relocations `DIR64`; confirmar `R`, `RX`, `RW` e rejeição de `W+X` em testes Linux.
 - [x] Validar proteções por página no CI: 54 testes, formatação, Clippy, build do inspetor e configuração Live aprovados.
-- [ ] Resolver imports por uma lista controlada de bibliotecas Win32 implementadas pelo Aceris.
+- [x] Criar a primeira política fail-closed de classificação de DLLs Win32 (Kernel32, KernelBase, Ntdll, User32, Gdi32, Advapi32 e Ws2_32), normalizando nomes sem aceitar caminhos; isso não declara exports implementados.
+- [ ] Implementar bindings de símbolos Win32 reais e resolver imports por DLL/nome/ordinal, rejeitando qualquer símbolo sem implementação.
 - [ ] Criar runtime mínimo de console x86-64 sem Wine, com processos, arquivos, memória, threads e sincronização.
 - [ ] Evoluir um runtime Win32 próprio em módulos compatíveis e testáveis, conforme [NATIVE_WINDOWS_RUNTIME.md](NATIVE_WINDOWS_RUNTIME.md).
 
