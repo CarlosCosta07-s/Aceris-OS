@@ -3435,11 +3435,11 @@ mod tests {
         let page_size = system_page_size().expect("host page size");
         let page_size_u32 = u32::try_from(page_size).expect("page size fits in PE layout");
         let image_size = page_size_u32
-            .checked_mul(3)
-            .expect("three pages fit in PE layout");
+            .checked_mul(4)
+            .expect("four pages fit in PE layout");
         let layout = PeImageLayout {
             preferred_image_base: 0x1_4000_0000,
-            entry_point_rva: Some(page_size_u32),
+            entry_point_rva: Some(page_size_u32 * 2),
             image_size,
             headers_size: 0x0200,
             section_alignment: page_size_u32,
@@ -3447,7 +3447,7 @@ mod tests {
             sections: vec![
                 PeSectionImagePlan {
                     index: 0,
-                    virtual_address: page_size_u32,
+                    virtual_address: page_size_u32 * 2,
                     virtual_size: page_size_u32,
                     raw_file_offset: None,
                     raw_size: 0,
@@ -3462,7 +3462,7 @@ mod tests {
                 },
                 PeSectionImagePlan {
                     index: 1,
-                    virtual_address: page_size_u32 * 2,
+                    virtual_address: page_size_u32 * 3,
                     virtual_size: page_size_u32,
                     raw_file_offset: None,
                     raw_size: 0,
@@ -3503,8 +3503,9 @@ mod tests {
         let base = mapping.address.as_ptr() as usize;
 
         assert!(permissions_for(base).starts_with("r--"));
-        assert!(permissions_for(base + page_size).starts_with("r-x"));
-        assert!(permissions_for(base + page_size * 2).starts_with("rw-"));
+        assert!(permissions_for(base + page_size).starts_with("---"));
+        assert!(permissions_for(base + page_size * 2).starts_with("r-x"));
+        assert!(permissions_for(base + page_size * 3).starts_with("rw-"));
     }
 
     #[test]
