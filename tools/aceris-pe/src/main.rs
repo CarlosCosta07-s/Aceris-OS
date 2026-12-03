@@ -858,9 +858,7 @@ fn parse_delay_imports<R: Read + Seek>(
         return Ok(Vec::new());
     }
     if directory.address == 0 || directory.size == 0 {
-        return Err(
-            "PE delay-import directory has an incomplete address/size pair".to_owned(),
-        );
+        return Err("PE delay-import directory has an incomplete address/size pair".to_owned());
     }
     if directory.size as usize % DESCRIPTOR_SIZE != 0 {
         return Err(
@@ -1605,7 +1603,6 @@ mod tests {
         data
     }
 
-
     fn make_pe_with_delay_imports() -> Vec<u8> {
         let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
         let optional = 0x80 + 4 + 20;
@@ -1664,11 +1661,9 @@ mod tests {
         data
     }
 
-
     #[test]
     fn parses_rva_based_delay_imports_and_optional_tables() {
-        let info = parse_pe(&make_pe_with_delay_imports())
-            .expect("valid PE with delay imports");
+        let info = parse_pe(&make_pe_with_delay_imports()).expect("valid PE with delay imports");
         assert_eq!(info.delay_imports.len(), 1);
         let import = &info.delay_imports[0];
         assert_eq!(import.library, "USER32.dll");
