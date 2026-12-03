@@ -230,6 +230,14 @@ struct PeImageLayout {
     sections: Vec<PeSectionImagePlan>,
 }
 
+ 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PeImageBuffer {
+    bytes: Vec<u8>,
+}
+
+const MAX_PE_IMAGE_BUFFER_SIZE: usize = 512 * 1024 * 1024;
+
 #[derive(Debug, Clone, Copy)]
 struct PeDirectory {
     address: u32,
@@ -1631,6 +1639,149 @@ fn parse_pe(bytes: &[u8]) -> Result<PeInfo, String> {
     parse_pe_reader(&mut cursor, file_len)
 }
 
+fn copy_file_range_into<R: Read + Seek>(
+    reader: &mut R,
+    file_len: u64,
+    offset: u64,
+    destination: &mut [u8],
+    label: &str,
+) -> Result<(), String> {
+    let length = u64::try_from(destination.len())
+        .map_err(|_| format!("{label} length is out of range"))?;
+    let end = range_end(offset, length, label)?;
+    if end > file_len {
+        return Err(format!("{label} extends beyond the end of the PE file"));
+    }
+
+    reader
+        .seek(SeekFrom::Start(offset))
+        .map_err(|error| format!("cannot seek to {label} at 0x{offset:x}: {error}"))?;
+    reader
+        .read_exact(destination)
+        .map_err(|error| format!("cannot read {label} at 0x{offset:x}: {error}"))?;
+    Ok(())
+}
+
+fn materialize_pe_image<R: Read + Seek>(
+    reader: &mut R,
+    file_len: u64,
+    layout: &PeImageLayout,
+) -> Result<PeImageBuffer, String> {
+    let image_size = usize::try_from(layout.image_size)
+        .map_err(|_| "PE image size is not addressable on this host".to_owned())?;
+    if image_size == 0 {
+        return Err("PE image buffer cannot have zero size".to_owned());
+    }
+    if image_size > MAX_PE_IMAGE_BUFFER_SIZE {
+        return Err(format!(
+            "PE image buffer size {image_size} exceeds the {} MiB safety limit",
+            MAX_PE_IMAGE_BUFFER_SIZE / (1024 * 1024)
+        ));
+    }
+
+    let headers_size = usize::try_from(layout.headers_size)
+        .map_err(|_| "PE headers size is not addressable on this host".to_owned())?;
+    if headers_size == 0 || headers_size > image_size {
+        return Err("PE headers do not fit inside SizeOfImage".to_owned());
+    }
+
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(image_size)
+        .map_err(|error| format!("cannot reserve PE image buffer: {error}"))?;
+    bytes.resize(image_size, 0);
+
+    copy_file_range_into(
+        reader,
+        file_len,
+        0,
+        &mut bytes[..headers_size],
+        "PE headers",
+    )?;
+
+    for section in &layout.sections {
+        let copy_size = usize::try_from(section.copy_size)
+            .map_err(|_| format!("section {} copy size is not addressable", section.index))?;
+        let mapped_size = usize::try_from(section.mapped_size)
+            .map_err(|_| format!("section {} mapped size is not addressable", section.index))?;
+        let aligned_size = usize::try_from(section.aligned_size)
+            .map_err(|_| format!("section {} aligned size is not addressable", section.index))?;
+        let zero_fill_size = usize::try_from(section.zero_fill_size)
+            .map_err(|_| format!("section {} zero-fill size is not addressable", section.index))?;
+        let alignment_padding_size =
+            usize::try_from(section.alignment_padding_size).map_err(|_| {
+                format!("section {} alignment padding is not addressable", section.index)
+            })?;
+
+        if copy_size > mapped_size
+            || mapped_size > aligned_size
+            || zero_fill_size != mapped_size - copy_size
+            || alignment_padding_size != aligned_size - mapped_size
+        {
+            return Err(format!(
+                "section {} has an inconsistent image layout plan",
+                section.index
+            ));
+        }
+
+        let destination_start = usize::try_from(section.virtual_address)
+            .map_err(|_| format!("section {} RVA is not addressable", section.index))?;
+        let destination_end = destination_start
+            .checked_add(copy_size)
+            .ok_or_else(|| format!("section {} destination range overflow", section.index))?;
+        let mapped_end = destination_start
+            .checked_add(mapped_size)
+            .ok_or_else(|| format!("section {} mapped range overflow", section.index))?;
+        let aligned_end = destination_start
+            .checked_add(aligned_size)
+            .ok_or_else(|| format!("section {} aligned range overflow", section.index))?;
+
+        if destination_start < headers_size
+            || destination_end > image_size
+            || mapped_end > image_size
+            || aligned_end > image_size
+        {
+            return Err(format!(
+                "section {} destination range is outside the image or overlaps headers",
+                section.index
+            ));
+        }
+
+        match (copy_size, section.raw_file_offset) {
+            (0, None) => {}
+            (0, Some(_)) => {
+                return Err(format!(
+                    "section {} has a raw offset but no bytes to copy",
+                    section.index
+                ));
+            }
+            (_, None) => {
+                return Err(format!(
+                    "section {} is missing its raw file offset",
+                    section.index
+                ));
+            }
+            (_, Some(raw_offset)) => {
+                if copy_size > usize::try_from(section.raw_size).unwrap_or(usize::MAX) {
+                    return Err(format!(
+                        "section {} copy size exceeds its raw file size",
+                        section.index
+                    ));
+                }
+                copy_file_range_into(
+                    reader,
+                    file_len,
+                    u64::from(raw_offset),
+                    &mut bytes[destination_start..destination_end],
+                    &format!("section {} raw data", section.index),
+                )?;
+            }
+        }
+    }
+
+    Ok(PeImageBuffer { bytes })
+}
+
 fn read_file_range<R: Read + Seek>(
     reader: &mut R,
     file_len: u64,
@@ -1667,6 +1818,51 @@ fn inspect_path(path: &Path) -> Result<PeInfo, String> {
         .map_err(|error| format!("cannot inspect {}: {error}", path.display()))?
         .len();
     parse_pe_reader(&mut file, file_len)
+}
+
+fn materialize_path(path: &Path) -> Result<(PeInfo, PeImageBuffer), String> {
+    let mut file =
+        File::open(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let file_len = file
+        .metadata()
+        .map_err(|error| format!("cannot inspect {}: {error}", path.display()))?
+        .len();
+    let info = parse_pe_reader(&mut file, file_len)?;
+    let image = materialize_pe_image(&mut file, file_len, &info.image_layout)?;
+    Ok((info, image))
+}
+
+fn print_materialized_summary(path: &Path, info: &PeInfo, image: &PeImageBuffer) {
+    let copied_section_bytes: u64 = info
+        .image_layout
+        .sections
+        .iter()
+        .map(|section| u64::from(section.copy_size))
+        .sum();
+    let zero_fill_bytes: u64 = info
+        .image_layout
+        .sections
+        .iter()
+        .map(|section| u64::from(section.zero_fill_size))
+        .sum();
+    let alignment_padding_bytes: u64 = info
+        .image_layout
+        .sections
+        .iter()
+        .map(|section| u64::from(section.alignment_padding_size))
+        .sum();
+
+    println!("Aceris PE Runtime — image buffer validation");
+    println!("File:               {}", path.display());
+    println!("Architecture:       {}", info.machine.label());
+    println!("Image buffer:       {} bytes", image.bytes.len());
+    println!("Headers copied:     {} bytes", info.image_layout.headers_size);
+    println!("Section data copied: {copied_section_bytes} bytes");
+    println!("Virtual zero-fill:  {zero_fill_bytes} bytes");
+    println!("Alignment padding:  {alignment_padding_bytes} bytes");
+    println!("Entry point:        {:?}", info.image_layout.entry_point_rva);
+    println!("Result:             image materialized in a non-executable byte buffer");
+    println!("Note: relocations, OS page protections, import resolution and execution are not performed.");
 }
 
 fn print_info(path: &Path, info: &PeInfo) {
@@ -1905,9 +2101,11 @@ fn print_usage() {
     eprintln!("Aceris PE Runtime");
     eprintln!("Usage:");
     eprintln!("  aceris-exe inspect <file.exe>");
+    eprintln!("  aceris-exe materialize <file.exe>");
     eprintln!("  aceris-exe run <file.exe> [arguments...]");
     eprintln!();
     eprintln!("inspect reads PE metadata without executing the file.");
+    eprintln!("materialize builds a bounded, non-executable image byte buffer for validation.");
     eprintln!("run launches a supported Windows user-mode PE through Wine.");
 }
 
@@ -1934,6 +2132,28 @@ fn main() -> ExitCode {
             match inspect_path(&path) {
                 Ok(info) => {
                     print_info(&path, &info);
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("aceris-exe: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "materialize" => {
+            let Some(file) = args.next() else {
+                print_usage();
+                return ExitCode::from(2);
+            };
+            if args.next().is_some() {
+                eprintln!("materialize accepts exactly one file path");
+                return ExitCode::from(2);
+            }
+
+            let path = PathBuf::from(file);
+            match materialize_path(&path) {
+                Ok((info, image)) => {
+                    print_materialized_summary(&path, &info, &image);
                     ExitCode::SUCCESS
                 }
                 Err(error) => {
@@ -2217,6 +2437,82 @@ mod tests {
         assert!(layout.sections[0].readable);
         assert!(!layout.sections[0].writable);
         assert!(layout.sections[0].executable);
+    }
+
+    #[test]
+    fn materializes_headers_sections_and_zero_fills_virtual_tail() {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let optional = 0x80 + 4 + 20;
+        let section = 0x80 + 4 + 20 + 0x00f0;
+        data[0x100] = 0xa5;
+        data[optional + 16..optional + 20].copy_from_slice(&0x1010_u32.to_le_bytes());
+        data[section + 8..section + 12].copy_from_slice(&0x0300_u32.to_le_bytes());
+        data[0x0200..0x0400].fill(0x5a);
+
+        let info = parse_pe(&data).expect("valid PE image");
+        let file_len = u64::try_from(data.len()).expect("fixture length");
+        let mut cursor = Cursor::new(data);
+        let image = materialize_pe_image(&mut cursor, file_len, &info.image_layout)
+            .expect("materialize validated PE layout");
+
+        assert_eq!(image.bytes.len(), 0x2000);
+        assert_eq!(image.bytes[0x100], 0xa5);
+        assert!(image.bytes[0x200..0x1000].iter().all(|byte| *byte == 0));
+        assert!(image.bytes[0x1000..0x1200]
+            .iter()
+            .all(|byte| *byte == 0x5a));
+        assert!(image.bytes[0x1200..0x2000].iter().all(|byte| *byte == 0));
+    }
+
+    #[test]
+    fn materialization_does_not_copy_raw_alignment_padding() {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        data[0x0200..0x0300].fill(0x11);
+        data[0x0300..0x0400].fill(0xee);
+
+        let info = parse_pe(&data).expect("valid PE with raw padding");
+        let file_len = u64::try_from(data.len()).expect("fixture length");
+        let mut cursor = Cursor::new(data);
+        let image = materialize_pe_image(&mut cursor, file_len, &info.image_layout)
+            .expect("materialize bounded section bytes");
+
+        assert!(image.bytes[0x1000..0x1100]
+            .iter()
+            .all(|byte| *byte == 0x11));
+        assert!(image.bytes[0x1100..0x2000].iter().all(|byte| *byte == 0));
+    }
+
+    #[test]
+    fn materialization_enforces_image_buffer_size_limit_before_allocation() {
+        let data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let mut info = parse_pe(&data).expect("valid PE");
+        info.image_layout.image_size =
+            u32::try_from(MAX_PE_IMAGE_BUFFER_SIZE + 1).expect("limit fits in u32");
+        let mut cursor = Cursor::new(data.clone());
+
+        let error = materialize_pe_image(
+            &mut cursor,
+            u64::try_from(data.len()).expect("fixture length"),
+            &info.image_layout,
+        )
+        .unwrap_err();
+        assert!(error.contains("safety limit"));
+    }
+
+    #[test]
+    fn materialization_rejects_raw_section_ranges_outside_the_file() {
+        let data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let mut info = parse_pe(&data).expect("valid PE");
+        info.image_layout.sections[0].raw_file_offset = Some(u32::MAX);
+        let mut cursor = Cursor::new(data.clone());
+
+        let error = materialize_pe_image(
+            &mut cursor,
+            u64::try_from(data.len()).expect("fixture length"),
+            &info.image_layout,
+        )
+        .unwrap_err();
+        assert!(error.contains("extends beyond the end of the PE file"));
     }
 
     #[test]
