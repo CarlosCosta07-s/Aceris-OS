@@ -1345,7 +1345,7 @@ fn print_info(path: &Path, info: &PeInfo) {
         if import.symbols.len() > 8 {
             println!("    ... {} more", import.symbols.len() - 8);
         }
-            println!(
+        println!(
             "    IAT RVA 0x{:x}; module handle {}; bound IAT {}; unload IAT {}; timestamp 0x{:08x}",
             import.iat_rva,
             import
