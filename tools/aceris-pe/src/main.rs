@@ -1022,7 +1022,6 @@ fn parse_delay_imports<R: Read + Seek>(
     Ok(delay_imports)
 }
 
-
 fn rva_is_mapped_image_range(
     rva: u64,
     size: u64,
@@ -1578,7 +1577,10 @@ fn print_info(path: &Path, info: &PeInfo) {
             import.timestamp
         );
     }
-    println!("Base relocations: {} entr(y/ies)", info.base_relocations.len());
+    println!(
+        "Base relocations: {} entr(y/ies)",
+        info.base_relocations.len()
+    );
     for relocation in info.base_relocations.iter().take(16) {
         match relocation.kind {
             PeRelocationKind::Absolute => {
@@ -1603,7 +1605,10 @@ fn print_info(path: &Path, info: &PeInfo) {
         }
     }
     if info.base_relocations.len() > 16 {
-        println!("  ... {} more relocation entr(y/ies)", info.base_relocations.len() - 16);
+        println!(
+            "  ... {} more relocation entr(y/ies)",
+            info.base_relocations.len() - 16
+        );
     }
     println!("Exports:    {} symbol(s)", info.exports.len());
     for export in info.exports.iter().take(16) {
@@ -1880,7 +1885,6 @@ mod tests {
         data
     }
 
-
     fn make_pe_with_base_relocations() -> Vec<u8> {
         let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
         let optional = 0x80 + 4 + 20;
@@ -2003,11 +2007,10 @@ mod tests {
         assert_eq!(info.delay_imports[0].timestamp, 0x4321);
     }
 
-
     #[test]
     fn parses_dir64_and_absolute_base_relocations() {
-        let info = parse_pe(&make_pe_with_base_relocations())
-            .expect("valid PE base relocation directory");
+        let info =
+            parse_pe(&make_pe_with_base_relocations()).expect("valid PE base relocation directory");
         assert_eq!(info.base_relocations.len(), 2);
         assert_eq!(
             info.base_relocations[0],
@@ -2044,11 +2047,7 @@ mod tests {
     fn rejects_base_relocation_block_with_invalid_alignment() {
         let mut data = make_pe_with_base_relocations();
         data[0x244..0x248].copy_from_slice(&10_u32.to_le_bytes());
-        assert!(
-            parse_pe(&data)
-                .unwrap_err()
-                .contains("not DWORD-aligned")
-        );
+        assert!(parse_pe(&data).unwrap_err().contains("not DWORD-aligned"));
     }
 
     #[test]
