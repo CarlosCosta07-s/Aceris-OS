@@ -2703,7 +2703,11 @@ mod tests {
                 .iter()
                 .all(|byte| *byte == 0x5a)
         );
-        assert!(mapping.as_slice()[0x1200..0x1300].iter().all(|byte| *byte == 0));
+        assert!(
+            mapping.as_slice()[0x1200..0x1300]
+                .iter()
+                .all(|byte| *byte == 0)
+        );
         assert!(mapping.as_slice()[0x1300..].iter().all(|byte| *byte == 0));
 
         let address = mapping.address.as_ptr() as usize;
