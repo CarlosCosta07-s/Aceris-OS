@@ -2733,8 +2733,7 @@ mod tests {
     #[test]
     fn rejects_virtual_mapping_above_the_safety_limit() {
         let error = MappedPeImage::new(MAX_PE_IMAGE_BUFFER_SIZE + 1)
-            .err()
-            .expect("oversized mapping must be rejected");
+            .expect_err("oversized mapping must be rejected");
         assert!(error.contains("safety limit"));
     }
 
