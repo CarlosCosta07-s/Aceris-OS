@@ -3078,8 +3078,9 @@ mod tests {
             target_rva: Some(0x1ffc),
             kind: PeRelocationKind::Dir64,
         };
-        let error = apply_pe32_plus_relocations(&mut image, &[outside], 0x1_4000_0001, 0x1_4000_0000)
-            .expect_err("out-of-range target must be rejected");
+        let error =
+            apply_pe32_plus_relocations(&mut image, &[outside], 0x1_4000_0001, 0x1_4000_0000)
+                .expect_err("out-of-range target must be rejected");
         assert!(error.contains("exceeds the mapped image"));
 
         let overlapping = [
