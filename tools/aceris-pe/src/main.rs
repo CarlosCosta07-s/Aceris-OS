@@ -2223,7 +2223,10 @@ fn map_path(path: &Path) -> Result<(), String> {
     let page_protections = build_page_protection_plan(&info.image_layout, page_size)?;
     mapping.apply_page_protections(&page_protections, page_size)?;
     let mapped_pages = page_protections.iter().filter(|page| page.mapped).count();
-    let executable_pages = page_protections.iter().filter(|page| page.executable).count();
+    let executable_pages = page_protections
+        .iter()
+        .filter(|page| page.executable)
+        .count();
     let writable_pages = page_protections.iter().filter(|page| page.writable).count();
 
     println!("Aceris PE Runtime — virtual image mapping validation");
@@ -3474,8 +3477,7 @@ mod tests {
                 },
             ],
         };
-        let pages = build_page_protection_plan(&layout, page_size)
-            .expect("build page permissions");
+        let pages = build_page_protection_plan(&layout, page_size).expect("build page permissions");
         let mut mapping = MappedPeImage::new(image_size as usize).expect("allocate PE pages");
 
         mapping
