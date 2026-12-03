@@ -2277,7 +2277,7 @@ mod tests {
     fn rejects_export_address_into_raw_file_alignment_padding() {
         let mut data = make_pe_with_exports();
         let section = 0x80 + 4 + 20 + 0x00f0;
-        data[section + 8..section + 12].copy_from_slice(&0x0100_u32.to_le_bytes());
+        data[section + 8..section + 12].copy_from_slice(&0x0180_u32.to_le_bytes());
         data[0x280..0x284].copy_from_slice(&0x1180_u32.to_le_bytes());
         assert!(
             parse_pe(&data)
