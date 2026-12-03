@@ -75,7 +75,10 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Validar a etapa de exports no CI: 23 testes, formatação, Clippy, build do executável e configuração Live aprovados.
 - [x] Interpretar estaticamente o diretório de delay imports, reconhecendo descritores RVA-based e o formato legado VA-based, símbolos por nome/ordinal, IAT, identificador de módulo, tabelas bound/unload e timestamp, com limites defensivos.
 - [x] Validar a etapa de delay imports no CI: 27 testes, formatação, Clippy, build do executável e configuração Live aprovados.
-- [ ] Implementar mapeamento seguro de PE32+ x86-64, proteções de páginas e relocations suportadas.
+- [x] Interpretar estaticamente blocos de base relocations: `ABSOLUTE`, `DIR64` para PE32+ x86-64 e `HIGHLOW` para PE32 x86, com validação dos alvos, alinhamento e limites de diretório/blocos/entradas.
+- [x] Validar a etapa de base relocations no CI: 33 testes, formatação, Clippy, build do executável e configuração Live aprovados.
+- [ ] Aplicar o delta de relocação durante o mapeamento de imagem PE32+ x86-64.
+- [ ] Implementar mapeamento seguro de PE32+ x86-64 e proteções de páginas W^X.
 - [ ] Resolver imports por uma lista controlada de bibliotecas Win32 implementadas pelo Aceris.
 - [ ] Criar runtime mínimo de console x86-64 sem Wine, com processos, arquivos, memória, threads e sincronização.
 - [ ] Evoluir um runtime Win32 próprio em módulos compatíveis e testáveis, conforme [NATIVE_WINDOWS_RUNTIME.md](NATIVE_WINDOWS_RUNTIME.md).
