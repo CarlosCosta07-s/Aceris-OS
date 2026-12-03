@@ -129,7 +129,7 @@ impl Win32ImportLibrary {
         if name.is_empty()
             || !name.is_ascii()
             || name.trim() != name
-            || name.contains(['/', '\\\\', ':', '\\0'])
+            || name.chars().any(|character| matches!(character, '/' | '\\' | ':' | '\0'))
         {
             return Err("PE import library name is not a safe DLL basename".to_owned());
         }
