@@ -213,6 +213,7 @@ struct PeSectionImagePlan {
     mapped_size: u32,
     aligned_size: u32,
     zero_fill_size: u32,
+    alignment_padding_size: u32,
     readable: bool,
     writable: bool,
     executable: bool,
@@ -1256,7 +1257,6 @@ fn parse_base_relocations<R: Read + Seek>(
     Ok(relocations)
 }
 
-
 fn build_image_layout(
     preferred_image_base: u64,
     entry_point_rva: u64,
@@ -1307,9 +1307,12 @@ fn build_image_layout(
             ));
         }
 
-        let zero_fill_size = aligned_size
+        let zero_fill_size = mapped_size
             .checked_sub(copy_size)
-            .ok_or_else(|| format!("section {index} copy size exceeds aligned mapping"))?;
+            .ok_or_else(|| format!("section {index} copy size exceeds virtual mapping"))?;
+        let alignment_padding_size = aligned_size
+            .checked_sub(mapped_size)
+            .ok_or_else(|| format!("section {index} virtual size exceeds aligned mapping"))?;
 
         section_plans.push(PeSectionImagePlan {
             index,
@@ -1325,6 +1328,8 @@ fn build_image_layout(
                 .map_err(|_| format!("section {index} aligned size is out of range"))?,
             zero_fill_size: u32::try_from(zero_fill_size)
                 .map_err(|_| format!("section {index} zero-fill size is out of range"))?,
+            alignment_padding_size: u32::try_from(alignment_padding_size)
+                .map_err(|_| format!("section {index} alignment padding is out of range"))?,
             readable,
             writable,
             executable,
@@ -1723,8 +1728,7 @@ fn print_info(path: &Path, info: &PeInfo) {
     }
     println!(
         "Image mapping plan: {} bytes; preferred base 0x{:x}",
-        info.image_layout.image_size,
-        info.image_layout.preferred_image_base
+        info.image_layout.image_size, info.image_layout.preferred_image_base
     );
     println!(
         "  headers: file offset 0x0 -> RVA 0x0 ({} bytes)",
@@ -1741,14 +1745,17 @@ fn print_info(path: &Path, info: &PeInfo) {
             if section.executable { "X" } else { "-" }
         );
         println!(
-            "  section {}: RVA 0x{:x}, raw {:?} ({} bytes on disk, {} copied), mapped {} bytes, zero-fill {} bytes, align {}, protection {}",
+            "  section {}: RVA 0x{:x}, raw {:?} ({} bytes on disk, {} copied), mapped {} bytes, zero-fill {} bytes, padding {} bytes, align {}, protection {}",
             section.index,
             section.virtual_address,
-            section.raw_file_offset.map(|offset| format!("0x{offset:x}")),
+            section
+                .raw_file_offset
+                .map(|offset| format!("0x{offset:x}")),
             section.raw_size,
             section.copy_size,
             section.mapped_size,
             section.zero_fill_size,
+            section.alignment_padding_size,
             section.aligned_size,
             protection
         );
@@ -2183,7 +2190,6 @@ mod tests {
         assert_eq!(info.delay_imports[0].timestamp, 0x4321);
     }
 
-
     #[test]
     fn builds_image_mapping_plan_with_header_copy_and_zero_fill() {
         let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
@@ -2207,7 +2213,8 @@ mod tests {
         assert_eq!(layout.sections[0].copy_size, 0x0200);
         assert_eq!(layout.sections[0].mapped_size, 0x0300);
         assert_eq!(layout.sections[0].aligned_size, 0x1000);
-        assert_eq!(layout.sections[0].zero_fill_size, 0x0e00);
+        assert_eq!(layout.sections[0].zero_fill_size, 0x0100);
+        assert_eq!(layout.sections[0].alignment_padding_size, 0x0d00);
         assert!(layout.sections[0].readable);
         assert!(!layout.sections[0].writable);
         assert!(layout.sections[0].executable);
@@ -2225,7 +2232,8 @@ mod tests {
         assert_eq!(plan.copy_size, 0x0100);
         assert_eq!(plan.mapped_size, 0x0100);
         assert_eq!(plan.aligned_size, 0x1000);
-        assert_eq!(plan.zero_fill_size, 0x0f00);
+        assert_eq!(plan.zero_fill_size, 0);
+        assert_eq!(plan.alignment_padding_size, 0x0f00);
     }
 
     #[test]
@@ -2251,7 +2259,8 @@ mod tests {
         assert_eq!(plan.raw_size, 0);
         assert_eq!(plan.copy_size, 0);
         assert_eq!(plan.mapped_size, 0x0200);
-        assert_eq!(plan.zero_fill_size, 0x1000);
+        assert_eq!(plan.zero_fill_size, 0x0200);
+        assert_eq!(plan.alignment_padding_size, 0x0e00);
     }
 
     #[test]
