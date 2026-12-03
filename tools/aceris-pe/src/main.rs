@@ -236,6 +236,15 @@ struct PeDirectory {
     size: u32,
 }
 
+fn pe_section_mapped_size(section: &PeSection) -> u64 {
+    let virtual_size = u64::from(section.virtual_size);
+    if virtual_size == 0 {
+        u64::from(section.raw_size)
+    } else {
+        virtual_size
+    }
+}
+
 fn align_up(value: u64, alignment: u64) -> Result<u64, String> {
     if alignment == 0 || !alignment.is_power_of_two() {
         return Err("invalid PE alignment".to_owned());
@@ -499,7 +508,7 @@ fn rva_is_in_virtual_section(rva: u64, size: u64, sections: &[PeSection]) -> boo
 
     sections.iter().any(|section| {
         let start = u64::from(section.virtual_address);
-        let length = u64::from(section.virtual_size.max(section.raw_size));
+        let length = pe_section_mapped_size(section);
         let Some(end) = start.checked_add(length) else {
             return false;
         };
@@ -1070,7 +1079,7 @@ fn rva_is_mapped_image_range(
 
     sections.iter().any(|section| {
         let start = u64::from(section.virtual_address);
-        let length = u64::from(section.virtual_size.max(section.raw_size));
+        let length = pe_section_mapped_size(section);
         let Some(section_end) = start.checked_add(length) else {
             return false;
         };
@@ -1281,12 +1290,7 @@ fn build_image_layout(
     let mut section_plans = Vec::with_capacity(sections.len());
     for (index, section) in sections.iter().enumerate() {
         let raw_size = u64::from(section.raw_size);
-        let declared_virtual_size = u64::from(section.virtual_size);
-        let mapped_size = if declared_virtual_size == 0 {
-            raw_size
-        } else {
-            declared_virtual_size
-        };
+        let mapped_size = pe_section_mapped_size(section);
         let copy_size = raw_size.min(mapped_size);
         let aligned_size = align_up(mapped_size, section_alignment)?;
         let section_end = range_end(
@@ -1540,12 +1544,7 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
             || !sections.iter().any(|section| {
                 let start = u64::from(section.virtual_address);
                 let raw_size = u64::from(section.raw_size);
-                let virtual_size = if section.virtual_size == 0 {
-                    raw_size
-                } else {
-                    u64::from(section.virtual_size)
-                };
-                let file_backed_virtual_size = raw_size.min(virtual_size);
+                let file_backed_virtual_size = raw_size.min(pe_section_mapped_size(section));
                 let end = start + file_backed_virtual_size;
                 entry_point >= start
                     && entry_point < end
@@ -2261,6 +2260,31 @@ mod tests {
         assert_eq!(plan.mapped_size, 0x0200);
         assert_eq!(plan.zero_fill_size, 0x0200);
         assert_eq!(plan.alignment_padding_size, 0x0e00);
+    }
+
+
+    #[test]
+    fn rejects_dir64_relocation_into_raw_file_alignment_padding() {
+        let mut data = make_pe_with_base_relocations();
+        data[0x248..0x24a].copy_from_slice(&0xa180_u16.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("outside mapped image data")
+        );
+    }
+
+    #[test]
+    fn rejects_export_address_into_raw_file_alignment_padding() {
+        let mut data = make_pe_with_exports();
+        let section = 0x80 + 4 + 20 + 0x00f0;
+        data[section + 8..section + 12].copy_from_slice(&0x0100_u32.to_le_bytes());
+        data[0x280..0x284].copy_from_slice(&0x1180_u32.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("outside a mapped image section")
+        );
     }
 
     #[test]
