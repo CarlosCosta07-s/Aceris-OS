@@ -1627,7 +1627,7 @@ mod tests {
 
         data[0x280..0x288].copy_from_slice(&0x10e0_u64.to_le_bytes());
         data[0x288..0x290].copy_from_slice(&(0x8000_0000_0000_0000_u64 | 17).to_le_bytes());
-        data[0x2a0..0x2ad].copy_from_slice(b"USER32.dll\0");
+        data[0x2a0..0x2ab].copy_from_slice(b"USER32.dll\0");
         data[0x2e0..0x2e2].copy_from_slice(&5_u16.to_le_bytes());
         data[0x2e2..0x2ed].copy_from_slice(b"DelayOpenW\0");
         data
@@ -1727,7 +1727,7 @@ mod tests {
         }
         data[0x280..0x284].copy_from_slice(&0x10e0_u32.to_le_bytes());
         data[0x284..0x288].copy_from_slice(&(0x8000_0000_u32 | 17).to_le_bytes());
-        data[0x2a0..0x2ad].copy_from_slice(b"USER32.dll\0");
+        data[0x2a0..0x2ab].copy_from_slice(b"USER32.dll\0");
         data[0x2e0..0x2e2].copy_from_slice(&5_u16.to_le_bytes());
         data[0x2e2..0x2ed].copy_from_slice(b"DelayOpenW\0");
 
