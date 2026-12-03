@@ -2262,7 +2262,6 @@ mod tests {
         assert_eq!(plan.alignment_padding_size, 0x0e00);
     }
 
-
     #[test]
     fn rejects_dir64_relocation_into_raw_file_alignment_padding() {
         let mut data = make_pe_with_base_relocations();
