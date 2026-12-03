@@ -119,6 +119,21 @@ struct PeDelayImport {
     timestamp: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PeRelocationKind {
+    Absolute,
+    HighLow,
+    Dir64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PeBaseRelocation {
+    page_rva: u32,
+    offset: u16,
+    target_rva: Option<u32>,
+    kind: PeRelocationKind,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct PeExport {
     ordinal: u32,
@@ -141,6 +156,7 @@ struct PeInfo {
     is_dll: bool,
     imports: Vec<PeImport>,
     delay_imports: Vec<PeDelayImport>,
+    base_relocations: Vec<PeBaseRelocation>,
     exports: Vec<PeExport>,
 }
 
@@ -1006,6 +1022,196 @@ fn parse_delay_imports<R: Read + Seek>(
     Ok(delay_imports)
 }
 
+
+fn rva_is_mapped_image_range(
+    rva: u64,
+    size: u64,
+    size_of_image: u64,
+    size_of_headers: u64,
+    sections: &[PeSection],
+) -> bool {
+    let Some(end) = rva.checked_add(size) else {
+        return false;
+    };
+    if end > size_of_image {
+        return false;
+    }
+    if rva < size_of_headers {
+        return end <= size_of_headers;
+    }
+
+    sections.iter().any(|section| {
+        let start = u64::from(section.virtual_address);
+        let length = u64::from(section.virtual_size.max(section.raw_size));
+        let Some(section_end) = start.checked_add(length) else {
+            return false;
+        };
+        rva >= start && end <= section_end
+    })
+}
+
+fn parse_base_relocations<R: Read + Seek>(
+    reader: &mut R,
+    directory: Option<PeDirectory>,
+    machine: Machine,
+    format: PeFormat,
+    size_of_image: u64,
+    size_of_headers: u64,
+    file_len: u64,
+    sections: &[PeSection],
+) -> Result<Vec<PeBaseRelocation>, String> {
+    const BLOCK_HEADER_SIZE: usize = 8;
+    const PAGE_SIZE: u64 = 0x1000;
+    const MAX_RELOCATION_ENTRIES: usize = 1_048_576;
+
+    let Some(directory) = directory else {
+        return Ok(Vec::new());
+    };
+    if directory.address == 0 && directory.size == 0 {
+        return Ok(Vec::new());
+    }
+    if directory.address == 0 || directory.size == 0 {
+        return Err("PE base-relocation directory has an incomplete address/size pair".to_owned());
+    }
+    if directory.size % 4 != 0 {
+        return Err("PE base-relocation directory size is not DWORD-aligned".to_owned());
+    }
+
+    let mut consumed = 0_u64;
+    let directory_size = u64::from(directory.size);
+    let mut relocations = Vec::new();
+
+    while consumed < directory_size {
+        let remaining = directory_size - consumed;
+        if remaining < BLOCK_HEADER_SIZE as u64 {
+            return Err("PE base-relocation directory ends inside a block header".to_owned());
+        }
+
+        let block_rva = u64::from(directory.address)
+            .checked_add(consumed)
+            .ok_or_else(|| "PE base-relocation block RVA overflow".to_owned())?;
+        let header = read_rva_bytes(
+            reader,
+            block_rva,
+            BLOCK_HEADER_SIZE,
+            file_len,
+            size_of_headers,
+            sections,
+        )?;
+        let page_rva = read_u32(&header, 0)?;
+        let block_size = read_u32(&header, 4)?;
+        let block_size_u64 = u64::from(block_size);
+
+        if block_size < BLOCK_HEADER_SIZE as u32 {
+            return Err("PE base-relocation block is smaller than its header".to_owned());
+        }
+        if block_size % 4 != 0 {
+            return Err("PE base-relocation block size is not DWORD-aligned".to_owned());
+        }
+        if block_size_u64 > remaining {
+            return Err("PE base-relocation block exceeds its directory".to_owned());
+        }
+        if u64::from(page_rva) % PAGE_SIZE != 0 {
+            return Err("PE base-relocation block PageRVA is not 4 KiB-aligned".to_owned());
+        }
+        if u64::from(page_rva) >= size_of_image {
+            return Err("PE base-relocation block PageRVA is outside SizeOfImage".to_owned());
+        }
+
+        let block_bytes = read_rva_bytes(
+            reader,
+            block_rva,
+            usize::try_from(block_size)
+                .map_err(|_| "PE base-relocation block size is out of range".to_owned())?,
+            file_len,
+            size_of_headers,
+            sections,
+        )?;
+        let entry_count = (block_size as usize - BLOCK_HEADER_SIZE) / 2;
+        if relocations.len().saturating_add(entry_count) > MAX_RELOCATION_ENTRIES {
+            return Err("PE base relocations exceed the 1048576-entry safety limit".to_owned());
+        }
+
+        for index in 0..entry_count {
+            let raw = read_u16(&block_bytes, BLOCK_HEADER_SIZE + index * 2)?;
+            let relocation_type = raw >> 12;
+            let offset = raw & 0x0fff;
+
+            let (kind, target_rva) = match relocation_type {
+                0 => (PeRelocationKind::Absolute, None),
+                3 if format == PeFormat::Pe32 && machine == Machine::X86 => {
+                    let target = u64::from(page_rva)
+                        .checked_add(u64::from(offset))
+                        .ok_or_else(|| "PE HIGHLOW relocation target overflow".to_owned())?;
+                    if !rva_is_mapped_image_range(
+                        target,
+                        4,
+                        size_of_image,
+                        size_of_headers,
+                        sections,
+                    ) {
+                        return Err(format!(
+                            "PE HIGHLOW relocation target at RVA 0x{target:x} is outside mapped image data"
+                        ));
+                    }
+                    (
+                        PeRelocationKind::HighLow,
+                        Some(u32::try_from(target).map_err(|_| {
+                            "PE HIGHLOW relocation target is out of range".to_owned()
+                        })?),
+                    )
+                }
+                10 if format == PeFormat::Pe32Plus && machine == Machine::X86_64 => {
+                    let target = u64::from(page_rva)
+                        .checked_add(u64::from(offset))
+                        .ok_or_else(|| "PE DIR64 relocation target overflow".to_owned())?;
+                    if !rva_is_mapped_image_range(
+                        target,
+                        8,
+                        size_of_image,
+                        size_of_headers,
+                        sections,
+                    ) {
+                        return Err(format!(
+                            "PE DIR64 relocation target at RVA 0x{target:x} is outside mapped image data"
+                        ));
+                    }
+                    (
+                        PeRelocationKind::Dir64,
+                        Some(u32::try_from(target).map_err(|_| {
+                            "PE DIR64 relocation target is out of range".to_owned()
+                        })?),
+                    )
+                }
+                other => {
+                    return Err(format!(
+                        "unsupported PE base-relocation type {other} for {} {}",
+                        machine.label(),
+                        format.label()
+                    ));
+                }
+            };
+
+            relocations.push(PeBaseRelocation {
+                page_rva,
+                offset,
+                target_rva,
+                kind,
+            });
+        }
+
+        consumed = consumed
+            .checked_add(block_size_u64)
+            .ok_or_else(|| "PE base-relocation directory size overflow".to_owned())?;
+    }
+
+    if consumed != directory_size {
+        return Err("PE base-relocation directory size does not match its blocks".to_owned());
+    }
+
+    Ok(relocations)
+}
+
 fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeInfo, String> {
     let dos_header = read_file_range(reader, file_len, 0, 64)?;
     if dos_header.get(0..2) != Some(b"MZ") {
@@ -1236,6 +1442,16 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
         size_of_headers,
         &sections,
     )?;
+    let base_relocations = parse_base_relocations(
+        reader,
+        directories.get(5).copied(),
+        machine,
+        format,
+        size_of_image,
+        size_of_headers,
+        file_len,
+        &sections,
+    )?;
     let exports = parse_exports(
         reader,
         directories.first().copied(),
@@ -1253,6 +1469,7 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
         is_dll: characteristics & 0x2000 != 0,
         imports,
         delay_imports,
+        base_relocations,
         exports,
     })
 }
@@ -1357,6 +1574,33 @@ fn print_info(path: &Path, info: &PeInfo) {
                 .map_or_else(|| "none".to_owned(), |rva| format!("0x{rva:x}")),
             import.timestamp
         );
+    }
+    println!("Base relocations: {} entr(y/ies)", info.base_relocations.len());
+    for relocation in info.base_relocations.iter().take(16) {
+        match relocation.kind {
+            PeRelocationKind::Absolute => {
+                println!("  page RVA 0x{:x}: ABSOLUTE padding", relocation.page_rva);
+            }
+            PeRelocationKind::HighLow => {
+                println!(
+                    "  page RVA 0x{:x} + 0x{:03x}: HIGHLOW -> RVA 0x{:x}",
+                    relocation.page_rva,
+                    relocation.offset,
+                    relocation.target_rva.unwrap_or_default()
+                );
+            }
+            PeRelocationKind::Dir64 => {
+                println!(
+                    "  page RVA 0x{:x} + 0x{:03x}: DIR64 -> RVA 0x{:x}",
+                    relocation.page_rva,
+                    relocation.offset,
+                    relocation.target_rva.unwrap_or_default()
+                );
+            }
+        }
+    }
+    if info.base_relocations.len() > 16 {
+        println!("  ... {} more relocation entr(y/ies)", info.base_relocations.len() - 16);
     }
     println!("Exports:    {} symbol(s)", info.exports.len());
     for export in info.exports.iter().take(16) {
@@ -1633,6 +1877,24 @@ mod tests {
         data
     }
 
+
+    fn make_pe_with_base_relocations() -> Vec<u8> {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let optional = 0x80 + 4 + 20;
+        let relocation_directory = optional + 112 + 5 * 8;
+        data[relocation_directory..relocation_directory + 4]
+            .copy_from_slice(&0x1040_u32.to_le_bytes());
+        data[relocation_directory + 4..relocation_directory + 8]
+            .copy_from_slice(&12_u32.to_le_bytes());
+
+        let block = 0x240;
+        data[block..block + 4].copy_from_slice(&0x1000_u32.to_le_bytes());
+        data[block + 4..block + 8].copy_from_slice(&12_u32.to_le_bytes());
+        data[block + 8..block + 10].copy_from_slice(&0xa018_u16.to_le_bytes());
+        data[block + 10..block + 12].copy_from_slice(&0x0010_u16.to_le_bytes());
+        data
+    }
+
     fn make_pe_with_exports() -> Vec<u8> {
         let mut data = make_pe(0x8664, 0x020b, 2, 0x2002);
         let optional = 0x80 + 4 + 20;
@@ -1736,6 +1998,87 @@ mod tests {
         assert_eq!(info.delay_imports[0].library, "USER32.dll");
         assert_eq!(info.delay_imports[0].iat_rva, 0x10c0);
         assert_eq!(info.delay_imports[0].timestamp, 0x4321);
+    }
+
+
+    #[test]
+    fn parses_dir64_and_absolute_base_relocations() {
+        let info = parse_pe(&make_pe_with_base_relocations())
+            .expect("valid PE base relocation directory");
+        assert_eq!(info.base_relocations.len(), 2);
+        assert_eq!(
+            info.base_relocations[0],
+            PeBaseRelocation {
+                page_rva: 0x1000,
+                offset: 0x018,
+                target_rva: Some(0x1018),
+                kind: PeRelocationKind::Dir64,
+            }
+        );
+        assert_eq!(
+            info.base_relocations[1],
+            PeBaseRelocation {
+                page_rva: 0x1000,
+                offset: 0x010,
+                target_rva: None,
+                kind: PeRelocationKind::Absolute,
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_base_relocation_block_smaller_than_header() {
+        let mut data = make_pe_with_base_relocations();
+        data[0x244..0x248].copy_from_slice(&4_u32.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("smaller than its header")
+        );
+    }
+
+    #[test]
+    fn rejects_base_relocation_block_with_invalid_alignment() {
+        let mut data = make_pe_with_base_relocations();
+        data[0x244..0x248].copy_from_slice(&10_u32.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("not DWORD-aligned")
+        );
+    }
+
+    #[test]
+    fn rejects_base_relocation_page_rva_outside_image() {
+        let mut data = make_pe_with_base_relocations();
+        data[0x240..0x244].copy_from_slice(&0x2000_u32.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("PageRVA is outside SizeOfImage")
+        );
+    }
+
+    #[test]
+    fn rejects_dir64_relocation_target_outside_mapped_sections() {
+        let mut data = make_pe_with_base_relocations();
+        data[0x248..0x24a].copy_from_slice(&0x1ff8_u16.to_le_bytes().wrapping_add(0xa000).to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("outside mapped image data")
+        );
+    }
+
+    #[test]
+    fn rejects_unsupported_base_relocation_type_for_x64() {
+        let mut data = make_pe_with_base_relocations();
+        data[0x248..0x24a].copy_from_slice(&0x3018_u16.to_le_bytes());
+        assert!(
+            parse_pe(&data)
+                .unwrap_err()
+                .contains("unsupported PE base-relocation type 3")
+        );
     }
 
     #[test]
