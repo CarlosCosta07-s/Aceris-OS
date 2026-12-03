@@ -1890,7 +1890,6 @@ impl MappedPeImage {
     fn len(&self) -> usize {
         self.length
     }
-
 }
 
 #[cfg(target_os = "linux")]
