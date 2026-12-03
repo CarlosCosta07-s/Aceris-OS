@@ -1884,6 +1884,114 @@ fn apply_pe32_plus_relocations(
     Ok(patches.len())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct PePageProtection {
+    mapped: bool,
+    readable: bool,
+    writable: bool,
+    executable: bool,
+}
+
+fn build_page_protection_plan(
+    layout: &PeImageLayout,
+    page_size: usize,
+) -> Result<Vec<PePageProtection>, String> {
+    if page_size == 0 || !page_size.is_power_of_two() {
+        return Err("host page size must be a non-zero power of two".to_owned());
+    }
+
+    let image_size = usize::try_from(layout.image_size)
+        .map_err(|_| "PE image size is not addressable on this host".to_owned())?;
+    let headers_size = usize::try_from(layout.headers_size)
+        .map_err(|_| "PE header size is not addressable on this host".to_owned())?;
+    if image_size == 0 || headers_size == 0 || headers_size > image_size {
+        return Err("PE image has invalid bounds for page protection planning".to_owned());
+    }
+
+    let rounded_image_size = image_size
+        .checked_add(page_size - 1)
+        .ok_or_else(|| "PE page count calculation overflow".to_owned())?;
+    let page_count = rounded_image_size / page_size;
+    let mut pages = Vec::new();
+    pages
+        .try_reserve_exact(page_count)
+        .map_err(|error| format!("cannot reserve PE page-protection plan: {error}"))?;
+    pages.resize(page_count, PePageProtection::default());
+
+    let header_page_end = headers_size
+        .checked_add(page_size - 1)
+        .ok_or_else(|| "PE header page range overflow".to_owned())?
+        / page_size;
+    for page in pages.iter_mut().take(header_page_end) {
+        page.mapped = true;
+        page.readable = true;
+    }
+
+    for section in &layout.sections {
+        let start = usize::try_from(section.virtual_address)
+            .map_err(|_| format!("section {} RVA is not addressable", section.index))?;
+        let length = usize::try_from(section.aligned_size)
+            .map_err(|_| format!("section {} aligned size is not addressable", section.index))?;
+        if length == 0 {
+            continue;
+        }
+        let end = start
+            .checked_add(length)
+            .ok_or_else(|| format!("section {} page range overflow", section.index))?;
+        if start < headers_size || end > image_size {
+            return Err(format!(
+                "section {} page range is outside the image or overlaps headers",
+                section.index
+            ));
+        }
+
+        let first_page = start / page_size;
+        let rounded_end = end
+            .checked_add(page_size - 1)
+            .ok_or_else(|| format!("section {} page alignment overflow", section.index))?;
+        let last_page = rounded_end / page_size;
+        if last_page > pages.len() {
+            return Err(format!(
+                "section {} page range exceeds the image protection plan",
+                section.index
+            ));
+        }
+
+        for page in &mut pages[first_page..last_page] {
+            page.mapped = true;
+            page.readable |= section.readable;
+            page.writable |= section.writable;
+            page.executable |= section.executable;
+        }
+    }
+
+    for (index, page) in pages.iter().enumerate() {
+        if page.writable && page.executable {
+            return Err(format!(
+                "PE image page {index} would be writable and executable, violating W^X"
+            ));
+        }
+    }
+
+    Ok(pages)
+}
+
+#[cfg(target_os = "linux")]
+fn system_page_size() -> Result<usize, String> {
+    unsafe extern "C" {
+        fn getpagesize() -> i32;
+    }
+
+    // SAFETY: getpagesize has no arguments and returns the host's page size.
+    let raw_page_size = unsafe { getpagesize() };
+    let page_size = usize::try_from(raw_page_size)
+        .map_err(|_| "Linux returned an invalid memory page size".to_owned())?;
+    if page_size == 0 || !page_size.is_power_of_two() {
+        return Err("Linux returned a non-power-of-two memory page size".to_owned());
+    }
+    Ok(page_size)
+}
+
 fn materialize_pe_image<R: Read + Seek>(
     reader: &mut R,
     file_len: u64,
@@ -1984,6 +2092,77 @@ impl MappedPeImage {
     fn len(&self) -> usize {
         self.length
     }
+
+    fn apply_page_protections(
+        &mut self,
+        pages: &[PePageProtection],
+        page_size: usize,
+    ) -> Result<(), String> {
+        if page_size == 0 || !page_size.is_power_of_two() {
+            return Err("host page size must be a non-zero power of two".to_owned());
+        }
+        let expected_pages = self
+            .length
+            .checked_add(page_size - 1)
+            .ok_or_else(|| "mapped PE page count overflow".to_owned())?
+            / page_size;
+        if pages.len() != expected_pages {
+            return Err("PE page-protection plan does not match the mapped image".to_owned());
+        }
+
+        const PROT_NONE: i32 = 0;
+        const PROT_READ: i32 = 0x1;
+        const PROT_WRITE: i32 = 0x2;
+        const PROT_EXEC: i32 = 0x4;
+
+        unsafe extern "C" {
+            fn mprotect(address: *mut c_void, length: usize, protection: i32) -> i32;
+        }
+
+        let page_flags = |page: PePageProtection| {
+            if !page.mapped {
+                return PROT_NONE;
+            }
+            (if page.readable { PROT_READ } else { 0 })
+                | (if page.writable { PROT_WRITE } else { 0 })
+                | (if page.executable { PROT_EXEC } else { 0 })
+        };
+
+        let mut first_page = 0_usize;
+        while first_page < pages.len() {
+            let protection = page_flags(pages[first_page]);
+            let mut end_page = first_page + 1;
+            while end_page < pages.len() && page_flags(pages[end_page]) == protection {
+                end_page += 1;
+            }
+
+            let offset = first_page
+                .checked_mul(page_size)
+                .ok_or_else(|| "PE page-protection offset overflow".to_owned())?;
+            let length = (end_page - first_page)
+                .checked_mul(page_size)
+                .ok_or_else(|| "PE page-protection length overflow".to_owned())?;
+            if offset >= self.length {
+                return Err("PE page-protection range starts outside the mapping".to_owned());
+            }
+
+            // SAFETY: mmap returns a page-aligned region; the checked page span
+            // stays within its kernel-rounded allocation.
+            let address = unsafe { self.address.as_ptr().add(offset).cast::<c_void>() };
+            // SAFETY: address and length describe a valid page-aligned subrange
+            // of this exclusively owned mapping.
+            let result = unsafe { mprotect(address, length, protection) };
+            if result != 0 {
+                return Err(format!(
+                    "cannot protect PE image pages {first_page}..{end_page}: {}",
+                    std::io::Error::last_os_error()
+                ));
+            }
+            first_page = end_page;
+        }
+
+        Ok(())
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -2040,6 +2219,12 @@ fn map_path(path: &Path) -> Result<(), String> {
         actual_base,
         info.image_layout.preferred_image_base,
     )?;
+    let page_size = system_page_size()?;
+    let page_protections = build_page_protection_plan(&info.image_layout, page_size)?;
+    mapping.apply_page_protections(&page_protections, page_size)?;
+    let mapped_pages = page_protections.iter().filter(|page| page.mapped).count();
+    let executable_pages = page_protections.iter().filter(|page| page.executable).count();
+    let writable_pages = page_protections.iter().filter(|page| page.writable).count();
 
     println!("Aceris PE Runtime — virtual image mapping validation");
     println!("File:               {}", path.display());
@@ -2047,7 +2232,13 @@ fn map_path(path: &Path) -> Result<(), String> {
     println!("Mapped image:       {} bytes", mapping.len());
     println!("Base address:       {:p}", mapping.address.as_ptr());
     println!("Relocations applied: {relocations_applied}");
-    println!("Protection:         read/write, non-executable");
+    println!(
+        "Page protections:   {mapped_pages} mapped, {} inaccessible",
+        page_protections.len() - mapped_pages
+    );
+    println!("Executable pages:   {executable_pages}");
+    println!("Writable pages:     {writable_pages}");
+    println!("Protection policy:  per-page permissions, W^X enforced");
     println!("Header signature:   {:?}", &mapping.as_slice()[..2]);
     println!(
         "Entry point RVA:    {:?}",
@@ -3120,6 +3311,198 @@ mod tests {
         let error = apply_pe32_plus_relocations(&mut image, &[], 0x1_4000_0001, 0x1_4000_0000)
             .expect_err("an image moved without relocations must be rejected");
         assert!(error.contains("no usable base relocations"));
+    }
+
+    #[test]
+    fn plans_read_only_headers_executable_code_writable_data_and_inaccessible_gaps() {
+        let page_size = 0x1000_usize;
+        let layout = PeImageLayout {
+            preferred_image_base: 0x1_4000_0000,
+            entry_point_rva: Some(0x1000),
+            image_size: 0x5000,
+            headers_size: 0x0200,
+            section_alignment: 0x1000,
+            file_alignment: 0x0200,
+            sections: vec![
+                PeSectionImagePlan {
+                    index: 0,
+                    virtual_address: 0x1000,
+                    virtual_size: 0x0800,
+                    raw_file_offset: Some(0x0200),
+                    raw_size: 0x0800,
+                    copy_size: 0x0800,
+                    mapped_size: 0x0800,
+                    aligned_size: 0x1000,
+                    zero_fill_size: 0,
+                    alignment_padding_size: 0x0800,
+                    readable: true,
+                    writable: false,
+                    executable: true,
+                },
+                PeSectionImagePlan {
+                    index: 1,
+                    virtual_address: 0x3000,
+                    virtual_size: 0x0600,
+                    raw_file_offset: Some(0x0a00),
+                    raw_size: 0x0600,
+                    copy_size: 0x0600,
+                    mapped_size: 0x0600,
+                    aligned_size: 0x1000,
+                    zero_fill_size: 0,
+                    alignment_padding_size: 0x0a00,
+                    readable: true,
+                    writable: true,
+                    executable: false,
+                },
+            ],
+        };
+
+        let pages = build_page_protection_plan(&layout, page_size)
+            .expect("create a non-WX page protection plan");
+
+        assert_eq!(pages.len(), 5);
+        assert_eq!(
+            pages[0],
+            PePageProtection {
+                mapped: true,
+                readable: true,
+                writable: false,
+                executable: false,
+            }
+        );
+        assert!(pages[1].mapped && pages[1].readable && pages[1].executable);
+        assert!(!pages[1].writable);
+        assert_eq!(pages[2], PePageProtection::default());
+        assert!(pages[3].mapped && pages[3].readable && pages[3].writable);
+        assert!(!pages[3].executable);
+        assert_eq!(pages[4], PePageProtection::default());
+    }
+
+    #[test]
+    fn rejects_wx_when_distinct_sections_share_one_host_page() {
+        let layout = PeImageLayout {
+            preferred_image_base: 0x1_4000_0000,
+            entry_point_rva: None,
+            image_size: 0x2000,
+            headers_size: 0x0200,
+            section_alignment: 0x0200,
+            file_alignment: 0x0200,
+            sections: vec![
+                PeSectionImagePlan {
+                    index: 0,
+                    virtual_address: 0x0200,
+                    virtual_size: 0x0200,
+                    raw_file_offset: None,
+                    raw_size: 0,
+                    copy_size: 0,
+                    mapped_size: 0x0200,
+                    aligned_size: 0x0200,
+                    zero_fill_size: 0x0200,
+                    alignment_padding_size: 0,
+                    readable: true,
+                    writable: false,
+                    executable: true,
+                },
+                PeSectionImagePlan {
+                    index: 1,
+                    virtual_address: 0x0400,
+                    virtual_size: 0x0200,
+                    raw_file_offset: None,
+                    raw_size: 0,
+                    copy_size: 0,
+                    mapped_size: 0x0200,
+                    aligned_size: 0x0200,
+                    zero_fill_size: 0x0200,
+                    alignment_padding_size: 0,
+                    readable: true,
+                    writable: true,
+                    executable: false,
+                },
+            ],
+        };
+
+        let error = build_page_protection_plan(&layout, 0x1000)
+            .expect_err("shared executable/writable page must fail W^X");
+        assert!(error.contains("violating W^X"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn applies_read_only_rx_and_rw_permissions_without_executing_image() {
+        let page_size = system_page_size().expect("host page size");
+        let page_size_u32 = u32::try_from(page_size).expect("page size fits in PE layout");
+        let image_size = page_size_u32
+            .checked_mul(3)
+            .expect("three pages fit in PE layout");
+        let layout = PeImageLayout {
+            preferred_image_base: 0x1_4000_0000,
+            entry_point_rva: Some(page_size_u32),
+            image_size,
+            headers_size: 0x0200,
+            section_alignment: page_size_u32,
+            file_alignment: 0x0200,
+            sections: vec![
+                PeSectionImagePlan {
+                    index: 0,
+                    virtual_address: page_size_u32,
+                    virtual_size: page_size_u32,
+                    raw_file_offset: None,
+                    raw_size: 0,
+                    copy_size: 0,
+                    mapped_size: page_size_u32,
+                    aligned_size: page_size_u32,
+                    zero_fill_size: page_size_u32,
+                    alignment_padding_size: 0,
+                    readable: true,
+                    writable: false,
+                    executable: true,
+                },
+                PeSectionImagePlan {
+                    index: 1,
+                    virtual_address: page_size_u32 * 2,
+                    virtual_size: page_size_u32,
+                    raw_file_offset: None,
+                    raw_size: 0,
+                    copy_size: 0,
+                    mapped_size: page_size_u32,
+                    aligned_size: page_size_u32,
+                    zero_fill_size: page_size_u32,
+                    alignment_padding_size: 0,
+                    readable: true,
+                    writable: true,
+                    executable: false,
+                },
+            ],
+        };
+        let pages = build_page_protection_plan(&layout, page_size)
+            .expect("build page permissions");
+        let mut mapping = MappedPeImage::new(image_size as usize).expect("allocate PE pages");
+
+        mapping
+            .apply_page_protections(&pages, page_size)
+            .expect("apply per-page permissions");
+
+        let memory_maps =
+            std::fs::read_to_string("/proc/self/maps").expect("Linux memory map is available");
+        let permissions_for = |address: usize| {
+            memory_maps
+                .lines()
+                .find_map(|line| {
+                    let mut fields = line.split_whitespace();
+                    let range = fields.next()?;
+                    let permissions = fields.next()?;
+                    let (start, end) = range.split_once('-')?;
+                    let start = usize::from_str_radix(start, 16).ok()?;
+                    let end = usize::from_str_radix(end, 16).ok()?;
+                    (address >= start && address < end).then_some(permissions.to_owned())
+                })
+                .expect("mapping address appears in /proc/self/maps")
+        };
+        let base = mapping.address.as_ptr() as usize;
+
+        assert!(permissions_for(base).starts_with("r--"));
+        assert!(permissions_for(base + page_size).starts_with("r-x"));
+        assert!(permissions_for(base + page_size * 2).starts_with("rw-"));
     }
 
     #[test]
