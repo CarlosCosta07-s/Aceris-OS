@@ -1812,7 +1812,9 @@ fn apply_pe32_plus_relocations(
                 continue;
             }
             PeRelocationKind::HighLow => {
-                return Err("HIGHLOW relocation is not supported by the PE32+ x86-64 mapper".to_owned());
+                return Err(
+                    "HIGHLOW relocation is not supported by the PE32+ x86-64 mapper".to_owned(),
+                );
             }
             PeRelocationKind::Dir64 => {}
         }
@@ -2025,7 +2027,9 @@ fn map_path(path: &Path) -> Result<(), String> {
         .len();
     let info = parse_pe_reader(&mut file, file_len)?;
     if info.machine != Machine::X86_64 || info.format != PeFormat::Pe32Plus {
-        return Err("relocation application currently supports only PE32+ x86-64 images".to_owned());
+        return Err(
+            "relocation application currently supports only PE32+ x86-64 images".to_owned(),
+        );
     }
     let mut mapping = map_pe_image(&mut file, file_len, &info.image_layout)?;
     let actual_base = u64::try_from(mapping.address.as_ptr() as usize)
@@ -2985,13 +2989,9 @@ mod tests {
             },
         ];
 
-        let count = apply_pe32_plus_relocations(
-            &mut image,
-            &relocations,
-            0x1_8000_0000,
-            0x1_4000_0000,
-        )
-        .expect("apply positive DIR64 delta");
+        let count =
+            apply_pe32_plus_relocations(&mut image, &relocations, 0x1_8000_0000, 0x1_4000_0000)
+                .expect("apply positive DIR64 delta");
 
         assert_eq!(count, 1);
         assert_eq!(
@@ -3011,13 +3011,8 @@ mod tests {
             kind: PeRelocationKind::Dir64,
         };
 
-        apply_pe32_plus_relocations(
-            &mut image,
-            &[relocation],
-            0x1_3000_0000,
-            0x1_4000_0000,
-        )
-        .expect("apply negative DIR64 delta");
+        apply_pe32_plus_relocations(&mut image, &[relocation], 0x1_3000_0000, 0x1_4000_0000)
+            .expect("apply negative DIR64 delta");
 
         assert_eq!(
             u64::from_le_bytes(image[0x1018..0x1020].try_into().unwrap()),
@@ -3046,13 +3041,9 @@ mod tests {
             },
         ];
 
-        let error = apply_pe32_plus_relocations(
-            &mut image,
-            &relocations,
-            0x1_4000_0001,
-            0x1_4000_0000,
-        )
-        .expect_err("overflow must reject the complete relocation batch");
+        let error =
+            apply_pe32_plus_relocations(&mut image, &relocations, 0x1_4000_0001, 0x1_4000_0000)
+                .expect_err("overflow must reject the complete relocation batch");
 
         assert!(error.contains("overflows the address space"));
         assert_eq!(image, original);
@@ -3070,13 +3061,9 @@ mod tests {
             kind: PeRelocationKind::Dir64,
         };
 
-        let error = apply_pe32_plus_relocations(
-            &mut image,
-            &[relocation],
-            0x1_3000_0000,
-            0x1_4000_0000,
-        )
-        .expect_err("underflow must be rejected");
+        let error =
+            apply_pe32_plus_relocations(&mut image, &[relocation], 0x1_3000_0000, 0x1_4000_0000)
+                .expect_err("underflow must be rejected");
 
         assert!(error.contains("overflows the address space"));
         assert_eq!(image, original);
@@ -3091,13 +3078,8 @@ mod tests {
             target_rva: Some(0x1ffc),
             kind: PeRelocationKind::Dir64,
         };
-        let error = apply_pe32_plus_relocations(
-            &mut image,
-            &[outside],
-            0x1_4000_0001,
-            0x1_4000_0000,
-        )
-        .expect_err("out-of-range target must be rejected");
+        let error = apply_pe32_plus_relocations(&mut image, &[outside], 0x1_4000_0001, 0x1_4000_0000)
+            .expect_err("out-of-range target must be rejected");
         assert!(error.contains("exceeds the mapped image"));
 
         let overlapping = [
@@ -3114,13 +3096,9 @@ mod tests {
                 kind: PeRelocationKind::Dir64,
             },
         ];
-        let error = apply_pe32_plus_relocations(
-            &mut image,
-            &overlapping,
-            0x1_4000_0001,
-            0x1_4000_0000,
-        )
-        .expect_err("overlapping relocation targets must be rejected");
+        let error =
+            apply_pe32_plus_relocations(&mut image, &overlapping, 0x1_4000_0001, 0x1_4000_0000)
+                .expect_err("overlapping relocation targets must be rejected");
         assert!(error.contains("targets overlap"));
     }
 
@@ -3133,22 +3111,13 @@ mod tests {
             target_rva: Some(0x1018),
             kind: PeRelocationKind::HighLow,
         };
-        let error = apply_pe32_plus_relocations(
-            &mut image,
-            &[highlow],
-            0x1_4000_0001,
-            0x1_4000_0000,
-        )
-        .expect_err("PE32 HIGHLOW must not be applied to a PE32+ image");
+        let error =
+            apply_pe32_plus_relocations(&mut image, &[highlow], 0x1_4000_0001, 0x1_4000_0000)
+                .expect_err("PE32 HIGHLOW must not be applied to a PE32+ image");
         assert!(error.contains("HIGHLOW"));
 
-        let error = apply_pe32_plus_relocations(
-            &mut image,
-            &[],
-            0x1_4000_0001,
-            0x1_4000_0000,
-        )
-        .expect_err("an image moved without relocations must be rejected");
+        let error = apply_pe32_plus_relocations(&mut image, &[], 0x1_4000_0001, 0x1_4000_0000)
+            .expect_err("an image moved without relocations must be rejected");
         assert!(error.contains("no usable base relocations"));
     }
 
