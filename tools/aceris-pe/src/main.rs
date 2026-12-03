@@ -1073,6 +1073,9 @@ fn parse_base_relocations<R: Read + Seek>(
     if directory.address == 0 || directory.size == 0 {
         return Err("PE base-relocation directory has an incomplete address/size pair".to_owned());
     }
+    if directory.address % 4 != 0 {
+        return Err("PE base-relocation directory RVA is not DWORD-aligned".to_owned());
+    }
     if directory.size % 4 != 0 {
         return Err("PE base-relocation directory size is not DWORD-aligned".to_owned());
     }
@@ -2062,7 +2065,7 @@ mod tests {
     #[test]
     fn rejects_dir64_relocation_target_outside_mapped_sections() {
         let mut data = make_pe_with_base_relocations();
-        data[0x248..0x24a].copy_from_slice(&0x1ff8_u16.to_le_bytes().wrapping_add(0xa000).to_le_bytes());
+        data[0x248..0x24a].copy_from_slice(&0xaff8_u16.to_le_bytes());
         assert!(
             parse_pe(&data)
                 .unwrap_err()
