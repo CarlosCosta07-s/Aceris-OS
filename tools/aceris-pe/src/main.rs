@@ -1790,6 +1790,98 @@ fn populate_pe_image<R: Read + Seek>(
     Ok(())
 }
 
+fn apply_pe32_plus_relocations(
+    image: &mut [u8],
+    relocations: &[PeBaseRelocation],
+    actual_base: u64,
+    preferred_base: u64,
+) -> Result<usize, String> {
+    let add_delta = actual_base >= preferred_base;
+    let delta = actual_base.abs_diff(preferred_base);
+    let mut patches = Vec::<(usize, u64)>::new();
+    patches
+        .try_reserve_exact(relocations.len())
+        .map_err(|error| format!("cannot reserve PE relocation patch list: {error}"))?;
+
+    for relocation in relocations {
+        match relocation.kind {
+            PeRelocationKind::Absolute => {
+                if relocation.target_rva.is_some() {
+                    return Err("ABSOLUTE relocation unexpectedly has a target RVA".to_owned());
+                }
+                continue;
+            }
+            PeRelocationKind::HighLow => {
+                return Err("HIGHLOW relocation is not supported by the PE32+ x86-64 mapper".to_owned());
+            }
+            PeRelocationKind::Dir64 => {}
+        }
+
+        let target_rva = relocation
+            .target_rva
+            .ok_or_else(|| "DIR64 relocation is missing its target RVA".to_owned())?;
+        let expected_target = u64::from(relocation.page_rva)
+            .checked_add(u64::from(relocation.offset))
+            .ok_or_else(|| "DIR64 relocation target calculation overflow".to_owned())?;
+        if u64::from(target_rva) != expected_target {
+            return Err(format!(
+                "DIR64 relocation target RVA 0x{target_rva:x} does not match its page/offset"
+            ));
+        }
+
+        let start = usize::try_from(target_rva)
+            .map_err(|_| "DIR64 relocation target is not addressable on this host".to_owned())?;
+        let end = start
+            .checked_add(8)
+            .ok_or_else(|| "DIR64 relocation target range overflow".to_owned())?;
+        let slot = image.get(start..end).ok_or_else(|| {
+            format!("DIR64 relocation target at RVA 0x{target_rva:x} exceeds the mapped image")
+        })?;
+        let original = u64::from_le_bytes(
+            slot.try_into()
+                .map_err(|_| "DIR64 relocation slot has an invalid size".to_owned())?,
+        );
+        let relocated = if add_delta {
+            original.checked_add(delta)
+        } else {
+            original.checked_sub(delta)
+        }
+        .ok_or_else(|| {
+            format!("DIR64 relocation value at RVA 0x{target_rva:x} overflows the address space")
+        })?;
+
+        patches.push((start, relocated));
+    }
+
+    if delta != 0 && patches.is_empty() {
+        return Err(
+            "image is mapped away from its preferred base but has no usable base relocations"
+                .to_owned(),
+        );
+    }
+
+    patches.sort_unstable_by_key(|(offset, _)| *offset);
+    let mut previous_end = 0_usize;
+    for (index, (offset, _)) in patches.iter().enumerate() {
+        let end = offset
+            .checked_add(8)
+            .ok_or_else(|| "DIR64 relocation patch range overflow".to_owned())?;
+        if index > 0 && *offset < previous_end {
+            return Err(format!(
+                "DIR64 relocation targets overlap at image offset 0x{offset:x}"
+            ));
+        }
+        previous_end = end;
+    }
+
+    // Commit writes only after every target and adjusted value has passed validation.
+    for (offset, value) in &patches {
+        image[*offset..*offset + 8].copy_from_slice(&value.to_le_bytes());
+    }
+
+    Ok(patches.len())
+}
+
 fn materialize_pe_image<R: Read + Seek>(
     reader: &mut R,
     file_len: u64,
@@ -1932,13 +2024,25 @@ fn map_path(path: &Path) -> Result<(), String> {
         .map_err(|error| format!("cannot inspect {}: {error}", path.display()))?
         .len();
     let info = parse_pe_reader(&mut file, file_len)?;
-    let mapping = map_pe_image(&mut file, file_len, &info.image_layout)?;
+    if info.machine != Machine::X86_64 || info.format != PeFormat::Pe32Plus {
+        return Err("relocation application currently supports only PE32+ x86-64 images".to_owned());
+    }
+    let mut mapping = map_pe_image(&mut file, file_len, &info.image_layout)?;
+    let actual_base = u64::try_from(mapping.address.as_ptr() as usize)
+        .map_err(|_| "mapped PE base address is out of range".to_owned())?;
+    let relocations_applied = apply_pe32_plus_relocations(
+        mapping.as_mut_slice(),
+        &info.base_relocations,
+        actual_base,
+        info.image_layout.preferred_image_base,
+    )?;
 
     println!("Aceris PE Runtime — virtual image mapping validation");
     println!("File:               {}", path.display());
     println!("Architecture:       {}", info.machine.label());
     println!("Mapped image:       {} bytes", mapping.len());
     println!("Base address:       {:p}", mapping.address.as_ptr());
+    println!("Relocations applied: {relocations_applied}");
     println!("Protection:         read/write, non-executable");
     println!("Header signature:   {:?}", &mapping.as_slice()[..2]);
     println!(
@@ -1946,7 +2050,7 @@ fn map_path(path: &Path) -> Result<(), String> {
         info.image_layout.entry_point_rva
     );
     println!("Result:             image mapped into this process; mapping released on exit");
-    println!("Note: relocations, import resolution and execution are not performed.");
+    println!("Note: imports, page protections and execution are not performed.");
     Ok(())
 }
 
@@ -2860,6 +2964,192 @@ mod tests {
                 kind: PeRelocationKind::Absolute,
             }
         );
+    }
+
+    #[test]
+    fn applies_positive_dir64_relocation_delta_and_ignores_absolute_padding() {
+        let mut image = vec![0_u8; 0x2000];
+        image[0x1018..0x1020].copy_from_slice(&0x1_4000_1234_u64.to_le_bytes());
+        let relocations = [
+            PeBaseRelocation {
+                page_rva: 0x1000,
+                offset: 0x018,
+                target_rva: Some(0x1018),
+                kind: PeRelocationKind::Dir64,
+            },
+            PeBaseRelocation {
+                page_rva: 0x1000,
+                offset: 0x010,
+                target_rva: None,
+                kind: PeRelocationKind::Absolute,
+            },
+        ];
+
+        let count = apply_pe32_plus_relocations(
+            &mut image,
+            &relocations,
+            0x1_8000_0000,
+            0x1_4000_0000,
+        )
+        .expect("apply positive DIR64 delta");
+
+        assert_eq!(count, 1);
+        assert_eq!(
+            u64::from_le_bytes(image[0x1018..0x1020].try_into().unwrap()),
+            0x1_8000_1234
+        );
+    }
+
+    #[test]
+    fn applies_negative_dir64_relocation_delta() {
+        let mut image = vec![0_u8; 0x2000];
+        image[0x1018..0x1020].copy_from_slice(&0x1_4000_1234_u64.to_le_bytes());
+        let relocation = PeBaseRelocation {
+            page_rva: 0x1000,
+            offset: 0x018,
+            target_rva: Some(0x1018),
+            kind: PeRelocationKind::Dir64,
+        };
+
+        apply_pe32_plus_relocations(
+            &mut image,
+            &[relocation],
+            0x1_3000_0000,
+            0x1_4000_0000,
+        )
+        .expect("apply negative DIR64 delta");
+
+        assert_eq!(
+            u64::from_le_bytes(image[0x1018..0x1020].try_into().unwrap()),
+            0x1_3000_1234
+        );
+    }
+
+    #[test]
+    fn rejects_dir64_overflow_without_partially_modifying_image() {
+        let mut image = vec![0_u8; 0x2000];
+        image[0x1018..0x1020].copy_from_slice(&0x100_u64.to_le_bytes());
+        image[0x1020..0x1028].copy_from_slice(&u64::MAX.to_le_bytes());
+        let original = image.clone();
+        let relocations = [
+            PeBaseRelocation {
+                page_rva: 0x1000,
+                offset: 0x018,
+                target_rva: Some(0x1018),
+                kind: PeRelocationKind::Dir64,
+            },
+            PeBaseRelocation {
+                page_rva: 0x1000,
+                offset: 0x020,
+                target_rva: Some(0x1020),
+                kind: PeRelocationKind::Dir64,
+            },
+        ];
+
+        let error = apply_pe32_plus_relocations(
+            &mut image,
+            &relocations,
+            0x1_4000_0001,
+            0x1_4000_0000,
+        )
+        .expect_err("overflow must reject the complete relocation batch");
+
+        assert!(error.contains("overflows the address space"));
+        assert_eq!(image, original);
+    }
+
+    #[test]
+    fn rejects_dir64_underflow_without_modifying_image() {
+        let mut image = vec![0_u8; 0x2000];
+        image[0x1018..0x1020].copy_from_slice(&0x20_u64.to_le_bytes());
+        let original = image.clone();
+        let relocation = PeBaseRelocation {
+            page_rva: 0x1000,
+            offset: 0x018,
+            target_rva: Some(0x1018),
+            kind: PeRelocationKind::Dir64,
+        };
+
+        let error = apply_pe32_plus_relocations(
+            &mut image,
+            &[relocation],
+            0x1_3000_0000,
+            0x1_4000_0000,
+        )
+        .expect_err("underflow must be rejected");
+
+        assert!(error.contains("overflows the address space"));
+        assert_eq!(image, original);
+    }
+
+    #[test]
+    fn rejects_dir64_target_outside_image_and_overlapping_targets() {
+        let mut image = vec![0_u8; 0x2000];
+        let outside = PeBaseRelocation {
+            page_rva: 0x1000,
+            offset: 0xffc,
+            target_rva: Some(0x1ffc),
+            kind: PeRelocationKind::Dir64,
+        };
+        let error = apply_pe32_plus_relocations(
+            &mut image,
+            &[outside],
+            0x1_4000_0001,
+            0x1_4000_0000,
+        )
+        .expect_err("out-of-range target must be rejected");
+        assert!(error.contains("exceeds the mapped image"));
+
+        let overlapping = [
+            PeBaseRelocation {
+                page_rva: 0x1000,
+                offset: 0x018,
+                target_rva: Some(0x1018),
+                kind: PeRelocationKind::Dir64,
+            },
+            PeBaseRelocation {
+                page_rva: 0x1000,
+                offset: 0x01c,
+                target_rva: Some(0x101c),
+                kind: PeRelocationKind::Dir64,
+            },
+        ];
+        let error = apply_pe32_plus_relocations(
+            &mut image,
+            &overlapping,
+            0x1_4000_0001,
+            0x1_4000_0000,
+        )
+        .expect_err("overlapping relocation targets must be rejected");
+        assert!(error.contains("targets overlap"));
+    }
+
+    #[test]
+    fn rejects_non_dir64_types_and_missing_relocation_data_for_moved_image() {
+        let mut image = vec![0_u8; 0x2000];
+        let highlow = PeBaseRelocation {
+            page_rva: 0x1000,
+            offset: 0x018,
+            target_rva: Some(0x1018),
+            kind: PeRelocationKind::HighLow,
+        };
+        let error = apply_pe32_plus_relocations(
+            &mut image,
+            &[highlow],
+            0x1_4000_0001,
+            0x1_4000_0000,
+        )
+        .expect_err("PE32 HIGHLOW must not be applied to a PE32+ image");
+        assert!(error.contains("HIGHLOW"));
+
+        let error = apply_pe32_plus_relocations(
+            &mut image,
+            &[],
+            0x1_4000_0001,
+            0x1_4000_0000,
+        )
+        .expect_err("an image moved without relocations must be rejected");
+        assert!(error.contains("no usable base relocations"));
     }
 
     #[test]
