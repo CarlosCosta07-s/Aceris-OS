@@ -910,7 +910,7 @@ fn parse_delay_imports<R: Read + Seek>(
 
         let rva_based = attributes & 1 != 0;
         if !rva_based {
-            for field in &mut fields {
+            for field in fields.iter_mut().take(6) {
                 *field = delay_address_to_rva(*field, image_base).map_err(|error| {
                     format!("PE delay-import descriptor {index}: {error}")
                 })?;
@@ -1713,7 +1713,7 @@ mod tests {
             (16, 0x0040_1080),
             (20, 0_u32),
             (24, 0_u32),
-            (28, 0_u32),
+            (28, 0x4321_u32),
         ] {
             data[descriptor + offset..descriptor + offset + 4]
                 .copy_from_slice(&value.to_le_bytes());
@@ -1728,6 +1728,7 @@ mod tests {
         assert_eq!(info.delay_imports.len(), 1);
         assert_eq!(info.delay_imports[0].library, "USER32.dll");
         assert_eq!(info.delay_imports[0].iat_rva, 0x10c0);
+        assert_eq!(info.delay_imports[0].timestamp, 0x4321);
     }
 
     #[test]
