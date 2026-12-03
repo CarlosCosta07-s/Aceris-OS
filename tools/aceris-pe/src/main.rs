@@ -1888,9 +1888,6 @@ impl MappedPeImage {
         self.length
     }
 
-    fn is_executable(&self) -> bool {
-        false
-    }
 }
 
 #[cfg(target_os = "linux")]
@@ -2696,7 +2693,6 @@ mod tests {
             .expect("map PE image in non-executable memory");
 
         assert_eq!(mapping.len(), info.image_layout.image_size as usize);
-        assert!(!mapping.is_executable());
         assert_eq!(&mapping.as_slice()[0x100..0x101], &[0xa5]);
         assert!(
             mapping.as_slice()[0x1000..0x1200]
