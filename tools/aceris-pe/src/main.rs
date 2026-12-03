@@ -230,7 +230,6 @@ struct PeImageLayout {
     sections: Vec<PeSectionImagePlan>,
 }
 
- 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct PeImageBuffer {
     bytes: Vec<u8>,
@@ -1743,7 +1742,7 @@ fn materialize_pe_image<R: Read + Seek>(
             .checked_add(aligned_size)
             .ok_or_else(|| format!("section {} aligned range overflow", section.index))?;
 
-        if (aligned_size > 0 && destination_start < headers_size)
+        if aligned_size > 0 && destination_start < headers_size
             || destination_end > image_size
             || mapped_end > image_size
             || aligned_end > image_size
@@ -1769,7 +1768,7 @@ fn materialize_pe_image<R: Read + Seek>(
                 ));
             }
             (_, Some(raw_offset)) => {
-                if u64::try_from(copy_size).unwrap_or(u64::MAX) > u64::from(section.raw_size) {
+                if u64::from(section.copy_size) > u64::from(section.raw_size) {
                     return Err(format!(
                         "section {} copy size exceeds its raw file size",
                         section.index
