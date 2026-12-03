@@ -826,7 +826,6 @@ fn parse_imports<R: Read + Seek>(
     Ok(imports)
 }
 
-
 fn delay_address_to_rva(value: u32, image_base: u64) -> Result<u32, String> {
     if value == 0 {
         return Ok(0);
@@ -859,15 +858,21 @@ fn parse_delay_imports<R: Read + Seek>(
         return Ok(Vec::new());
     }
     if directory.address == 0 || directory.size == 0 {
-        return Err("PE delay-import directory has an incomplete address/size pair".to_owned());
+        return Err(
+            "PE delay-import directory has an incomplete address/size pair".to_owned(),
+        );
     }
     if directory.size as usize % DESCRIPTOR_SIZE != 0 {
-        return Err("PE delay-import directory size is not a multiple of its descriptor size".to_owned());
+        return Err(
+            "PE delay-import directory size is not a multiple of its descriptor size".to_owned(),
+        );
     }
 
     let descriptor_count = u64::from(directory.size) / DESCRIPTOR_SIZE as u64;
     if descriptor_count > MAX_DELAY_IMPORT_DESCRIPTORS {
-        return Err("PE delay-import directory exceeds the 4096-descriptor safety limit".to_owned());
+        return Err(
+            "PE delay-import directory exceeds the 4096-descriptor safety limit".to_owned(),
+        );
     }
 
     let pointer_width = match format {
@@ -911,14 +916,20 @@ fn parse_delay_imports<R: Read + Seek>(
         let rva_based = attributes & 1 != 0;
         if !rva_based {
             for field in fields.iter_mut().take(6) {
-                *field = delay_address_to_rva(*field, image_base).map_err(|error| {
-                    format!("PE delay-import descriptor {index}: {error}")
-                })?;
+                *field = delay_address_to_rva(*field, image_base)
+                    .map_err(|error| format!("PE delay-import descriptor {index}: {error}"))?;
             }
         }
 
-        let [name_rva, module_handle_rva, iat_rva, int_rva, bound_iat_rva, unload_iat_rva, _] =
-            fields;
+        let [
+            name_rva,
+            module_handle_rva,
+            iat_rva,
+            int_rva,
+            bound_iat_rva,
+            unload_iat_rva,
+            _,
+        ] = fields;
         if name_rva == 0 || iat_rva == 0 || int_rva == 0 {
             return Err(format!(
                 "PE delay-import descriptor {index} has a missing DLL name, IAT, or INT RVA"
@@ -951,9 +962,15 @@ fn parse_delay_imports<R: Read + Seek>(
 
         for (label, rva) in [
             ("IAT", Some(iat_rva)),
-            ("module handle", (module_handle_rva != 0).then_some(module_handle_rva)),
+            (
+                "module handle",
+                (module_handle_rva != 0).then_some(module_handle_rva),
+            ),
             ("bound IAT", (bound_iat_rva != 0).then_some(bound_iat_rva)),
-            ("unload IAT", (unload_iat_rva != 0).then_some(unload_iat_rva)),
+            (
+                "unload IAT",
+                (unload_iat_rva != 0).then_some(unload_iat_rva),
+            ),
         ] {
             if let Some(rva) = rva {
                 let size = if label == "module handle" {
@@ -961,14 +978,8 @@ fn parse_delay_imports<R: Read + Seek>(
                 } else {
                     table_size
                 };
-                rva_to_file_offset(
-                    u64::from(rva),
-                    size,
-                    file_len,
-                    size_of_headers,
-                    sections,
-                )
-                .map_err(|error| format!("PE delay-import {label} is invalid: {error}"))?;
+                rva_to_file_offset(u64::from(rva), size, file_len, size_of_headers, sections)
+                    .map_err(|error| format!("PE delay-import {label} is invalid: {error}"))?;
             }
         }
 
@@ -1334,12 +1345,18 @@ fn print_info(path: &Path, info: &PeInfo) {
         if import.symbols.len() > 8 {
             println!("    ... {} more", import.symbols.len() - 8);
         }
-        println!(
+            println!(
             "    IAT RVA 0x{:x}; module handle {}; bound IAT {}; unload IAT {}; timestamp 0x{:08x}",
             import.iat_rva,
-            import.module_handle_rva.map_or_else(|| "none".to_owned(), |rva| format!("0x{rva:x}")),
-            import.bound_iat_rva.map_or_else(|| "none".to_owned(), |rva| format!("0x{rva:x}")),
-            import.unload_iat_rva.map_or_else(|| "none".to_owned(), |rva| format!("0x{rva:x}")),
+            import
+                .module_handle_rva
+                .map_or_else(|| "none".to_owned(), |rva| format!("0x{rva:x}")),
+            import
+                .bound_iat_rva
+                .map_or_else(|| "none".to_owned(), |rva| format!("0x{rva:x}")),
+            import
+                .unload_iat_rva
+                .map_or_else(|| "none".to_owned(), |rva| format!("0x{rva:x}")),
             import.timestamp
         );
     }
@@ -1612,8 +1629,7 @@ mod tests {
         }
 
         data[0x280..0x288].copy_from_slice(&0x10e0_u64.to_le_bytes());
-        data[0x288..0x290]
-            .copy_from_slice(&(0x8000_0000_0000_0000_u64 | 17).to_le_bytes());
+        data[0x288..0x290].copy_from_slice(&(0x8000_0000_0000_0000_u64 | 17).to_le_bytes());
         data[0x2a0..0x2ad].copy_from_slice(b"USER32.dll\0");
         data[0x2e0..0x2e2].copy_from_slice(&5_u16.to_le_bytes());
         data[0x2e2..0x2ed].copy_from_slice(b"DelayOpenW\0");
@@ -1688,11 +1704,7 @@ mod tests {
         let mut data = make_pe_with_delay_imports();
         let delay_directory = 0x80 + 4 + 20 + 112 + 13 * 8;
         data[delay_directory + 4..delay_directory + 8].copy_from_slice(&32_u32.to_le_bytes());
-        assert!(
-            parse_pe(&data)
-                .unwrap_err()
-                .contains("no null terminator")
-        );
+        assert!(parse_pe(&data).unwrap_err().contains("no null terminator"));
     }
 
     #[test]
