@@ -1646,8 +1646,8 @@ fn copy_file_range_into<R: Read + Seek>(
     destination: &mut [u8],
     label: &str,
 ) -> Result<(), String> {
-    let length = u64::try_from(destination.len())
-        .map_err(|_| format!("{label} length is out of range"))?;
+    let length =
+        u64::try_from(destination.len()).map_err(|_| format!("{label} length is out of range"))?;
     let end = range_end(offset, length, label)?;
     if end > file_len {
         return Err(format!("{label} extends beyond the end of the PE file"));
@@ -1706,11 +1706,18 @@ fn materialize_pe_image<R: Read + Seek>(
             .map_err(|_| format!("section {} mapped size is not addressable", section.index))?;
         let aligned_size = usize::try_from(section.aligned_size)
             .map_err(|_| format!("section {} aligned size is not addressable", section.index))?;
-        let zero_fill_size = usize::try_from(section.zero_fill_size)
-            .map_err(|_| format!("section {} zero-fill size is not addressable", section.index))?;
+        let zero_fill_size = usize::try_from(section.zero_fill_size).map_err(|_| {
+            format!(
+                "section {} zero-fill size is not addressable",
+                section.index
+            )
+        })?;
         let alignment_padding_size =
             usize::try_from(section.alignment_padding_size).map_err(|_| {
-                format!("section {} alignment padding is not addressable", section.index)
+                format!(
+                    "section {} alignment padding is not addressable",
+                    section.index
+                )
             })?;
 
         if copy_size > mapped_size
@@ -1736,7 +1743,7 @@ fn materialize_pe_image<R: Read + Seek>(
             .checked_add(aligned_size)
             .ok_or_else(|| format!("section {} aligned range overflow", section.index))?;
 
-        if destination_start < headers_size
+        if (aligned_size > 0 && destination_start < headers_size)
             || destination_end > image_size
             || mapped_end > image_size
             || aligned_end > image_size
@@ -1762,7 +1769,7 @@ fn materialize_pe_image<R: Read + Seek>(
                 ));
             }
             (_, Some(raw_offset)) => {
-                if copy_size > usize::try_from(section.raw_size).unwrap_or(usize::MAX) {
+                if u64::try_from(copy_size).unwrap_or(u64::MAX) > u64::from(section.raw_size) {
                     return Err(format!(
                         "section {} copy size exceeds its raw file size",
                         section.index
@@ -1856,13 +1863,21 @@ fn print_materialized_summary(path: &Path, info: &PeInfo, image: &PeImageBuffer)
     println!("File:               {}", path.display());
     println!("Architecture:       {}", info.machine.label());
     println!("Image buffer:       {} bytes", image.bytes.len());
-    println!("Headers copied:     {} bytes", info.image_layout.headers_size);
+    println!(
+        "Headers copied:     {} bytes",
+        info.image_layout.headers_size
+    );
     println!("Section data copied: {copied_section_bytes} bytes");
     println!("Virtual zero-fill:  {zero_fill_bytes} bytes");
     println!("Alignment padding:  {alignment_padding_bytes} bytes");
-    println!("Entry point:        {:?}", info.image_layout.entry_point_rva);
+    println!(
+        "Entry point:        {:?}",
+        info.image_layout.entry_point_rva
+    );
     println!("Result:             image materialized in a non-executable byte buffer");
-    println!("Note: relocations, OS page protections, import resolution and execution are not performed.");
+    println!(
+        "Note: relocations, OS page protections, import resolution and execution are not performed."
+    );
 }
 
 fn print_info(path: &Path, info: &PeInfo) {
@@ -2458,9 +2473,7 @@ mod tests {
         assert_eq!(image.bytes.len(), 0x2000);
         assert_eq!(image.bytes[0x100], 0xa5);
         assert!(image.bytes[0x200..0x1000].iter().all(|byte| *byte == 0));
-        assert!(image.bytes[0x1000..0x1200]
-            .iter()
-            .all(|byte| *byte == 0x5a));
+        assert!(image.bytes[0x1000..0x1200].iter().all(|byte| *byte == 0x5a));
         assert!(image.bytes[0x1200..0x2000].iter().all(|byte| *byte == 0));
     }
 
@@ -2476,9 +2489,7 @@ mod tests {
         let image = materialize_pe_image(&mut cursor, file_len, &info.image_layout)
             .expect("materialize bounded section bytes");
 
-        assert!(image.bytes[0x1000..0x1100]
-            .iter()
-            .all(|byte| *byte == 0x11));
+        assert!(image.bytes[0x1000..0x1100].iter().all(|byte| *byte == 0x11));
         assert!(image.bytes[0x1100..0x2000].iter().all(|byte| *byte == 0));
     }
 
