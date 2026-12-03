@@ -85,7 +85,8 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Mapear a imagem em memória virtual Linux do processo atual via `mmap`, com permissões `rw-` e sem execução; liberar com `munmap`.
 - [x] Validar o mapeamento no CI: 45 testes, formatação, Clippy, build do inspetor e configuração Live aprovados.
 - [ ] Implementar proteções por seção/página e a política W^X antes de qualquer execução.
-- [ ] Aplicar o delta de relocação durante o mapeamento de imagem PE32+ x86-64.
+- [x] Aplicar o delta `DIR64` durante o mapeamento PE32+ x86-64, com deltas positivos/negativos verificados, rejeição de overflow/underflow, destinos fora da imagem e sobreposições, sem escrita parcial em caso de erro.
+- [x] Validar a aplicação de relocations no CI: 51 testes, formatação, Clippy, build do inspetor e configuração Live aprovados.
 - [ ] Aplicar proteções reais por página e garantir W^X no mapper PE32+ x86-64.
 - [ ] Resolver imports por uma lista controlada de bibliotecas Win32 implementadas pelo Aceris.
 - [ ] Criar runtime mínimo de console x86-64 sem Wine, com processos, arquivos, memória, threads e sincronização.
