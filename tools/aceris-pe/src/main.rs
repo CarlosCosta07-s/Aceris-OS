@@ -7,6 +7,9 @@ use std::{
     process::{Command, ExitCode},
 };
 
+#[cfg(target_os = "linux")]
+use std::{ffi::c_void, ptr::NonNull, slice};
+
 #[cfg(test)]
 use std::io::Cursor;
 
@@ -1661,11 +1664,12 @@ fn copy_file_range_into<R: Read + Seek>(
     Ok(())
 }
 
-fn materialize_pe_image<R: Read + Seek>(
+fn populate_pe_image<R: Read + Seek>(
     reader: &mut R,
     file_len: u64,
     layout: &PeImageLayout,
-) -> Result<PeImageBuffer, String> {
+    bytes: &mut [u8],
+) -> Result<(), String> {
     let image_size = usize::try_from(layout.image_size)
         .map_err(|_| "PE image size is not addressable on this host".to_owned())?;
     if image_size == 0 {
@@ -1677,6 +1681,9 @@ fn materialize_pe_image<R: Read + Seek>(
             MAX_PE_IMAGE_BUFFER_SIZE / (1024 * 1024)
         ));
     }
+    if bytes.len() != image_size {
+        return Err("PE image destination length does not match SizeOfImage".to_owned());
+    }
 
     let headers_size = usize::try_from(layout.headers_size)
         .map_err(|_| "PE headers size is not addressable on this host".to_owned())?;
@@ -1684,12 +1691,7 @@ fn materialize_pe_image<R: Read + Seek>(
         return Err("PE headers do not fit inside SizeOfImage".to_owned());
     }
 
-    let mut bytes = Vec::new();
-    bytes
-        .try_reserve_exact(image_size)
-        .map_err(|error| format!("cannot reserve PE image buffer: {error}"))?;
-    bytes.resize(image_size, 0);
-
+    bytes.fill(0);
     copy_file_range_into(
         reader,
         file_len,
@@ -1742,7 +1744,7 @@ fn materialize_pe_image<R: Read + Seek>(
             .checked_add(aligned_size)
             .ok_or_else(|| format!("section {} aligned range overflow", section.index))?;
 
-        if aligned_size > 0 && destination_start < headers_size
+        if (aligned_size > 0 && destination_start < headers_size)
             || destination_end > image_size
             || mapped_end > image_size
             || aligned_end > image_size
@@ -1785,7 +1787,169 @@ fn materialize_pe_image<R: Read + Seek>(
         }
     }
 
+    Ok(())
+}
+
+fn materialize_pe_image<R: Read + Seek>(
+    reader: &mut R,
+    file_len: u64,
+    layout: &PeImageLayout,
+) -> Result<PeImageBuffer, String> {
+    let image_size = usize::try_from(layout.image_size)
+        .map_err(|_| "PE image size is not addressable on this host".to_owned())?;
+    if image_size > MAX_PE_IMAGE_BUFFER_SIZE {
+        return Err(format!(
+            "PE image buffer size {image_size} exceeds the {} MiB safety limit",
+            MAX_PE_IMAGE_BUFFER_SIZE / (1024 * 1024)
+        ));
+    }
+
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(image_size)
+        .map_err(|error| format!("cannot reserve PE image buffer: {error}"))?;
+    bytes.resize(image_size, 0);
+    populate_pe_image(reader, file_len, layout, &mut bytes)?;
     Ok(PeImageBuffer { bytes })
+}
+
+#[cfg(target_os = "linux")]
+struct MappedPeImage {
+    address: NonNull<u8>,
+    length: usize,
+}
+
+#[cfg(target_os = "linux")]
+impl MappedPeImage {
+    fn new(length: usize) -> Result<Self, String> {
+        if length == 0 {
+            return Err("cannot map an empty PE image".to_owned());
+        }
+        if length > MAX_PE_IMAGE_BUFFER_SIZE {
+            return Err(format!(
+                "PE image mapping size {length} exceeds the {} MiB safety limit",
+                MAX_PE_IMAGE_BUFFER_SIZE / (1024 * 1024)
+            ));
+        }
+
+        const PROT_READ: i32 = 0x1;
+        const PROT_WRITE: i32 = 0x2;
+        const MAP_PRIVATE: i32 = 0x02;
+        const MAP_ANONYMOUS: i32 = 0x20;
+
+        unsafe extern "C" {
+            fn mmap(
+                address: *mut c_void,
+                length: usize,
+                protection: i32,
+                flags: i32,
+                file_descriptor: i32,
+                offset: i64,
+            ) -> *mut c_void;
+        }
+
+        // SAFETY: null requests an OS-selected address; this bounded anonymous
+        // private mapping deliberately does not request PROT_EXEC.
+        let raw_address = unsafe {
+            mmap(
+                std::ptr::null_mut(),
+                length,
+                PROT_READ | PROT_WRITE,
+                MAP_PRIVATE | MAP_ANONYMOUS,
+                -1,
+                0,
+            )
+        };
+        if raw_address as isize == -1 {
+            return Err(format!(
+                "cannot reserve non-executable PE memory: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        let Some(address) = NonNull::new(raw_address.cast::<u8>()) else {
+            return Err("operating system returned a null PE mapping".to_owned());
+        };
+
+        Ok(Self { address, length })
+    }
+
+    fn as_mut_slice(&mut self) -> &mut [u8] {
+        // SAFETY: this object uniquely owns a writable mapping of the requested length.
+        unsafe { slice::from_raw_parts_mut(self.address.as_ptr(), self.length) }
+    }
+
+    fn as_slice(&self) -> &[u8] {
+        // SAFETY: this object owns a readable mapping of the requested length.
+        unsafe { slice::from_raw_parts(self.address.as_ptr(), self.length) }
+    }
+
+    fn len(&self) -> usize {
+        self.length
+    }
+
+    fn is_executable(&self) -> bool {
+        false
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for MappedPeImage {
+    fn drop(&mut self) {
+        unsafe extern "C" {
+            fn munmap(address: *mut c_void, length: usize) -> i32;
+        }
+
+        // SAFETY: address and length are the exact region returned by mmap.
+        let result = unsafe { munmap(self.address.as_ptr().cast::<c_void>(), self.length) };
+        if result != 0 {
+            eprintln!(
+                "aceris-exe: warning: cannot release PE mapping: {}",
+                std::io::Error::last_os_error()
+            );
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn map_pe_image<R: Read + Seek>(
+    reader: &mut R,
+    file_len: u64,
+    layout: &PeImageLayout,
+) -> Result<MappedPeImage, String> {
+    let image_size = usize::try_from(layout.image_size)
+        .map_err(|_| "PE image size is not addressable on this host".to_owned())?;
+    let mut mapping = MappedPeImage::new(image_size)?;
+    populate_pe_image(reader, file_len, layout, mapping.as_mut_slice())?;
+    Ok(mapping)
+}
+
+#[cfg(target_os = "linux")]
+fn map_path(path: &Path) -> Result<(), String> {
+    let mut file =
+        File::open(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let file_len = file
+        .metadata()
+        .map_err(|error| format!("cannot inspect {}: {error}", path.display()))?
+        .len();
+    let info = parse_pe_reader(&mut file, file_len)?;
+    let mapping = map_pe_image(&mut file, file_len, &info.image_layout)?;
+
+    println!("Aceris PE Runtime — virtual image mapping validation");
+    println!("File:               {}", path.display());
+    println!("Architecture:       {}", info.machine.label());
+    println!("Mapped image:       {} bytes", mapping.len());
+    println!("Base address:       {:p}", mapping.address.as_ptr());
+    println!("Protection:         read/write, non-executable");
+    println!("Header signature:   {:?}", &mapping.as_slice()[..2]);
+    println!("Entry point RVA:    {:?}", info.image_layout.entry_point_rva);
+    println!("Result:             image mapped into this process; mapping released on exit");
+    println!("Note: relocations, import resolution and execution are not performed.");
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn map_path(_path: &Path) -> Result<(), String> {
+    Err("real PE image mapping is currently implemented only for Linux hosts".to_owned())
 }
 
 fn read_file_range<R: Read + Seek>(
@@ -2116,10 +2280,12 @@ fn print_usage() {
     eprintln!("Usage:");
     eprintln!("  aceris-exe inspect <file.exe>");
     eprintln!("  aceris-exe materialize <file.exe>");
+    eprintln!("  aceris-exe map <file.exe>");
     eprintln!("  aceris-exe run <file.exe> [arguments...]");
     eprintln!();
     eprintln!("inspect reads PE metadata without executing the file.");
     eprintln!("materialize builds a bounded, non-executable image byte buffer for validation.");
+    eprintln!("map reserves a bounded read/write, non-executable virtual mapping in this process.");
     eprintln!("run launches a supported Windows user-mode PE through Wine.");
 }
 
@@ -2170,6 +2336,25 @@ fn main() -> ExitCode {
                     print_materialized_summary(&path, &info, &image);
                     ExitCode::SUCCESS
                 }
+                Err(error) => {
+                    eprintln!("aceris-exe: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "map" => {
+            let Some(file) = args.next() else {
+                print_usage();
+                return ExitCode::from(2);
+            };
+            if args.next().is_some() {
+                eprintln!("map accepts exactly one file path");
+                return ExitCode::from(2);
+            }
+
+            let path = PathBuf::from(file);
+            match map_path(&path) {
+                Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("aceris-exe: {error}");
                     ExitCode::FAILURE
@@ -2490,6 +2675,56 @@ mod tests {
 
         assert!(image.bytes[0x1000..0x1100].iter().all(|byte| *byte == 0x11));
         assert!(image.bytes[0x1100..0x2000].iter().all(|byte| *byte == 0));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn maps_materialized_image_as_read_write_and_non_executable() {
+        let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        data[0x100] = 0xa5;
+        data[0x0200..0x0400].fill(0x5a);
+        let info = parse_pe(&data).expect("valid PE fixture");
+        let file_len = u64::try_from(data.len()).expect("fixture length");
+        let mut cursor = Cursor::new(data);
+        let mapping = map_pe_image(&mut cursor, file_len, &info.image_layout)
+            .expect("map PE image in non-executable memory");
+
+        assert_eq!(mapping.len(), info.image_layout.image_size as usize);
+        assert!(!mapping.is_executable());
+        assert_eq!(&mapping.as_slice()[0x100..0x101], &[0xa5]);
+        assert!(mapping.as_slice()[0x1000..0x1200]
+            .iter()
+            .all(|byte| *byte == 0x5a));
+        assert!(mapping.as_slice()[0x1200..]
+            .iter()
+            .all(|byte| *byte == 0));
+
+        let address = mapping.address.as_ptr() as usize;
+        let maps = std::fs::read_to_string("/proc/self/maps")
+            .expect("Linux process memory map is available");
+        let permissions = maps
+            .lines()
+            .find_map(|line| {
+                let mut fields = line.split_whitespace();
+                let range = fields.next()?;
+                let permissions = fields.next()?;
+                let (start, end) = range.split_once('-')?;
+                let start = usize::from_str_radix(start, 16).ok()?;
+                let end = usize::from_str_radix(end, 16).ok()?;
+                (address >= start && address < end).then_some(permissions)
+            })
+            .expect("mapped address appears in /proc/self/maps");
+        assert!(
+            permissions.starts_with("rw-"),
+            "unexpected permissions: {permissions}"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn rejects_virtual_mapping_above_the_safety_limit() {
+        let error = MappedPeImage::new(MAX_PE_IMAGE_BUFFER_SIZE + 1).unwrap_err();
+        assert!(error.contains("safety limit"));
     }
 
     #[test]
