@@ -1052,8 +1052,7 @@ fn rva_is_mapped_image_range(
 fn parse_base_relocations<R: Read + Seek>(
     reader: &mut R,
     directory: Option<PeDirectory>,
-    machine: Machine,
-    format: PeFormat,
+    machine_format: (Machine, PeFormat),
     size_of_image: u64,
     size_of_headers: u64,
     file_len: u64,
@@ -1065,6 +1064,7 @@ fn parse_base_relocations<R: Read + Seek>(
     const MAX_RELOCATION_BLOCKS: usize = 65_536;
     const MAX_RELOCATION_DIRECTORY_SIZE: u32 = 4 * 1024 * 1024;
 
+    let (machine, format) = machine_format;
     let Some(directory) = directory else {
         return Ok(Vec::new());
     };
@@ -1461,8 +1461,7 @@ fn parse_pe_reader<R: Read + Seek>(reader: &mut R, file_len: u64) -> Result<PeIn
     let base_relocations = parse_base_relocations(
         reader,
         directories.get(5).copied(),
-        machine,
-        format,
+        (machine, format),
         size_of_image,
         size_of_headers,
         file_len,
