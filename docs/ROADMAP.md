@@ -82,7 +82,9 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Validar o planejador no CI: 39 testes, formatação, Clippy, build do executável e configuração Live aprovados.
 - [x] Materializar sob demanda o plano em um `Vec<u8>` não executável, limitado a 512 MiB; copiar cabeçalhos/seções para os RVAs e manter zero-fill/padding zerados.
 - [x] Validar o materializador no CI: 43 testes, formatação, Clippy, build do inspetor e configuração Live aprovados.
-- [ ] Mapear o buffer em memória virtual real do processo, inicialmente sem permissão de execução.
+- [x] Mapear a imagem em memória virtual Linux do processo atual via `mmap`, com permissões `rw-` e sem execução; liberar com `munmap`.
+- [x] Validar o mapeamento no CI: 45 testes, formatação, Clippy, build do inspetor e configuração Live aprovados.
+- [ ] Implementar proteções por seção/página e a política W^X antes de qualquer execução.
 - [ ] Aplicar o delta de relocação durante o mapeamento de imagem PE32+ x86-64.
 - [ ] Aplicar proteções reais por página e garantir W^X no mapper PE32+ x86-64.
 - [ ] Resolver imports por uma lista controlada de bibliotecas Win32 implementadas pelo Aceris.
