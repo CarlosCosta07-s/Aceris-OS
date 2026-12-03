@@ -1942,7 +1942,10 @@ fn map_path(path: &Path) -> Result<(), String> {
     println!("Base address:       {:p}", mapping.address.as_ptr());
     println!("Protection:         read/write, non-executable");
     println!("Header signature:   {:?}", &mapping.as_slice()[..2]);
-    println!("Entry point RVA:    {:?}", info.image_layout.entry_point_rva);
+    println!(
+        "Entry point RVA:    {:?}",
+        info.image_layout.entry_point_rva
+    );
     println!("Result:             image mapped into this process; mapping released on exit");
     println!("Note: relocations, import resolution and execution are not performed.");
     Ok(())
@@ -2693,12 +2696,12 @@ mod tests {
         assert_eq!(mapping.len(), info.image_layout.image_size as usize);
         assert!(!mapping.is_executable());
         assert_eq!(&mapping.as_slice()[0x100..0x101], &[0xa5]);
-        assert!(mapping.as_slice()[0x1000..0x1200]
-            .iter()
-            .all(|byte| *byte == 0x5a));
-        assert!(mapping.as_slice()[0x1200..]
-            .iter()
-            .all(|byte| *byte == 0));
+        assert!(
+            mapping.as_slice()[0x1000..0x1200]
+                .iter()
+                .all(|byte| *byte == 0x5a)
+        );
+        assert!(mapping.as_slice()[0x1200..].iter().all(|byte| *byte == 0));
 
         let address = mapping.address.as_ptr() as usize;
         let maps = std::fs::read_to_string("/proc/self/maps")
