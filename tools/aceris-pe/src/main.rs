@@ -2685,6 +2685,8 @@ mod tests {
     #[test]
     fn maps_materialized_image_as_read_write_and_non_executable() {
         let mut data = make_pe(0x8664, 0x020b, 2, 0x0002);
+        let section = 0x80 + 4 + 20 + 0x00f0;
+        data[section + 8..section + 12].copy_from_slice(&0x0300_u32.to_le_bytes());
         data[0x100] = 0xa5;
         data[0x0200..0x0400].fill(0x5a);
         let info = parse_pe(&data).expect("valid PE fixture");
@@ -2701,7 +2703,8 @@ mod tests {
                 .iter()
                 .all(|byte| *byte == 0x5a)
         );
-        assert!(mapping.as_slice()[0x1200..].iter().all(|byte| *byte == 0));
+        assert!(mapping.as_slice()[0x1200..0x1300].iter().all(|byte| *byte == 0));
+        assert!(mapping.as_slice()[0x1300..].iter().all(|byte| *byte == 0));
 
         let address = mapping.address.as_ptr() as usize;
         let maps = std::fs::read_to_string("/proc/self/maps")
