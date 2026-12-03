@@ -80,7 +80,9 @@ Este roteiro organiza o desenvolvimento em etapas verificáveis. Uma etapa só �
 - [x] Criar plano estático de layout PE: base preferencial, entry point, cabeçalhos, RVA e cópias de seção, limites de VirtualSize, zero-fill, padding e permissões solicitadas.
 - [x] Rejeitar seções individualmente W+X no plano e distinguir SizeOfRawData de bytes efetivamente copiados quando o padding bruto excede VirtualSize.
 - [x] Validar o planejador no CI: 39 testes, formatação, Clippy, build do executável e configuração Live aprovados.
-- [ ] Reservar memória para SizeOfImage e copiar cabeçalhos/seções usando o plano validado.
+- [x] Materializar sob demanda o plano em um `Vec<u8>` não executável, limitado a 512 MiB; copiar cabeçalhos/seções para os RVAs e manter zero-fill/padding zerados.
+- [x] Validar o materializador no CI: 43 testes, formatação, Clippy, build do inspetor e configuração Live aprovados.
+- [ ] Mapear o buffer em memória virtual real do processo, inicialmente sem permissão de execução.
 - [ ] Aplicar o delta de relocação durante o mapeamento de imagem PE32+ x86-64.
 - [ ] Aplicar proteções reais por página e garantir W^X no mapper PE32+ x86-64.
 - [ ] Resolver imports por uma lista controlada de bibliotecas Win32 implementadas pelo Aceris.
