@@ -1094,7 +1094,9 @@ fn parse_base_relocations<R: Read + Seek>(
             .checked_add(1)
             .ok_or_else(|| "PE base-relocation block count overflow".to_owned())?;
         if block_count > MAX_RELOCATION_BLOCKS {
-            return Err("PE base-relocation directory exceeds the 65536-block safety limit".to_owned());
+            return Err(
+                "PE base-relocation directory exceeds the 65536-block safety limit".to_owned(),
+            );
         }
         let remaining = directory_size - consumed;
         if remaining < BLOCK_HEADER_SIZE as u64 {
